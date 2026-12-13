@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Private bucket: deny all anonymous public reads and writes.
+    // Uploads and reads are served via short-lived v4 signed URLs from FastAPI.
+    match /{allPaths=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

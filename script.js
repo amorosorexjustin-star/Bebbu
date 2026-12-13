@@ -23,18 +23,40 @@ const START_DATE = new Date(2023, 9, 1);
  * Add, remove, or reorder photo paths as desired.
  */
 const HERO_PHOTOS = [
-  'assets/anniversary_selfie.jpg',
-  'assets/photo2.jpg',
-  'assets/gateway_rooftop_garden1.jpg',
-  'assets/anniversary_walk.jpg',
-  'assets/photo9.jpg',
-  'assets/gateway_photobooth_2024.jpg',
-  'assets/photo1.jpg',
-  'assets/anniversary_roses.jpg'
+  './assets/anniversary_selfie.jpg',
+  './assets/photo2.jpg',
+  './assets/gateway_rooftop_garden1.jpg',
+  './assets/anniversary_walk.jpg',
+  './assets/photo9.jpg',
+  './assets/gateway_photobooth_2024.jpg',
+  './assets/photo1.jpg',
+  './assets/anniversary_roses.jpg'
 ];
 
 // Slideshow rotation speed in milliseconds (3.5 seconds)
 const SLIDESHOW_INTERVAL = 3500;
+
+/**
+ * Multi-path image fallback: ./assets/<file> -> /assets/<file> -> ./public/assets/<file> -> ./<file>
+ */
+function attachImageFallback(img, originalSrc) {
+  if (!img || !originalSrc) return;
+  const filename = originalSrc.split('?')[0].split('/').pop();
+  if (!filename) return;
+  const candidates = [
+    `./assets/${filename}`,
+    `/assets/${filename}`,
+    `./public/assets/${filename}`,
+    `./${filename}`
+  ];
+  let attempt = 0;
+  img.addEventListener('error', () => {
+    attempt += 1;
+    if (attempt < candidates.length) {
+      img.src = candidates[attempt];
+    }
+  });
+}
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -120,14 +142,25 @@ document.addEventListener('DOMContentLoaded', () => {
   /* --------------------------------------------------------------------------
      2. Middle Photo Crossfade Slideshow
      -------------------------------------------------------------------------- */
+  let heroSlideshowTimer = null;
+  let heroClickBound = false;
+  let heroCurrentIndex = 0;
+  let heroSlideElements = [];
+
   function initHeroSlideshow() {
     const container = document.getElementById('hero-slideshow-container');
     const frame = document.getElementById('hero-slideshow-frame');
     if (!container || !Array.isArray(HERO_PHOTOS) || HERO_PHOTOS.length === 0) return;
 
+    if (heroSlideshowTimer) {
+      clearInterval(heroSlideshowTimer);
+      heroSlideshowTimer = null;
+    }
+
     // Render image elements from HERO_PHOTOS array
     container.innerHTML = '';
-    const slides = [];
+    heroSlideElements = [];
+    heroCurrentIndex = 0;
 
     HERO_PHOTOS.forEach((src, idx) => {
       const img = document.createElement('img');
@@ -135,59 +168,46 @@ document.addEventListener('DOMContentLoaded', () => {
       img.alt = `Couple Memory ${idx + 1}`;
       img.className = `hero-portrait-img hero-slide ${idx === 0 ? 'active' : ''}`;
       img.loading = idx === 0 ? 'eager' : 'lazy';
+      attachImageFallback(img, src);
       container.appendChild(img);
-      slides.push(img);
+      heroSlideElements.push(img);
     });
 
-    if (slides.length <= 1) return;
-
-    let currentIndex = 0;
-    let autoSlideTimer = null;
+    if (heroSlideElements.length <= 1) return;
 
     function goToNextSlide() {
-      const prevIndex = currentIndex;
-      currentIndex = (currentIndex + 1) % slides.length;
+      if (heroSlideElements.length <= 1) return;
+      const prevIndex = heroCurrentIndex;
+      heroCurrentIndex = (heroCurrentIndex + 1) % heroSlideElements.length;
 
-      // Reset previous classes
-      slides.forEach(slide => slide.classList.remove('previous'));
-
-      // Keep previous slide visible underneath while current slide fades in
-      slides[prevIndex].classList.remove('active');
-      slides[prevIndex].classList.add('previous');
-
-      // Fade in new active slide
-      slides[currentIndex].classList.add('active');
+      heroSlideElements.forEach(slide => slide.classList.remove('previous'));
+      heroSlideElements[prevIndex]?.classList.remove('active');
+      heroSlideElements[prevIndex]?.classList.add('previous');
+      heroSlideElements[heroCurrentIndex]?.classList.add('active');
     }
 
     function startTimer() {
-      stopTimer();
-      autoSlideTimer = setInterval(goToNextSlide, SLIDESHOW_INTERVAL);
+      if (heroSlideshowTimer) clearInterval(heroSlideshowTimer);
+      heroSlideshowTimer = setInterval(goToNextSlide, SLIDESHOW_INTERVAL);
     }
 
-    function stopTimer() {
-      if (autoSlideTimer) {
-        clearInterval(autoSlideTimer);
-        autoSlideTimer = null;
-      }
-    }
-
-    // Advance immediately on container click & restart timer
-    const clickTarget = frame || container;
-    clickTarget.addEventListener('click', () => {
-      goToNextSlide();
-      startTimer();
-    });
-
-    // Keyboard accessibility (Space or Enter advances)
-    clickTarget.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
+    if (!heroClickBound) {
+      heroClickBound = true;
+      const clickTarget = frame || container;
+      clickTarget.addEventListener('click', () => {
         goToNextSlide();
         startTimer();
-      }
-    });
+      });
 
-    // Start auto slideshow
+      clickTarget.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          goToNextSlide();
+          startTimer();
+        }
+      });
+    }
+
     startTimer();
   }
 
@@ -251,27 +271,112 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* --------------------------------------------------------------------------
-     5. Scroll Reveal Animations (IntersectionObserver)
+     5. Bidirectional Scroll Direction Tracker & Scroll Reveal Animations
      -------------------------------------------------------------------------- */
-  const revealElements = document.querySelectorAll('.reveal');
+  const prefersReducedMotionReveal = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let lastScrollY = window.scrollY;
+  document.documentElement.setAttribute('data-scroll-dir', 'down');
 
-  const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('active');
+  window.addEventListener('scroll', () => {
+    const currentY = window.scrollY;
+    const delta = currentY - lastScrollY;
+    if (Math.abs(delta) >= 4) {
+      document.documentElement.setAttribute('data-scroll-dir', delta > 0 ? 'down' : 'up');
+      lastScrollY = currentY;
+    }
+  }, { passive: true });
+
+  const observedRevealSet = new WeakSet();
+  let revealObserver = null;
+
+  if (!prefersReducedMotionReveal && 'IntersectionObserver' in window) {
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        const el = entry.target;
+        const isHero = Boolean(el.closest('#hero'));
+        const isTall = el.offsetHeight > window.innerHeight * 0.85;
+
+        if (isHero || isTall) {
+          el.classList.add('active');
+          el.classList.remove('reveal-from-top', 'reveal-from-bottom', 'reveal-exit-top', 'reveal-exit-bottom');
+          return;
+        }
+
+        if (entry.isIntersecting) {
+          el.classList.add('active');
+          el.classList.remove('reveal-from-top', 'reveal-from-bottom', 'reveal-exit-top', 'reveal-exit-bottom');
+        } else {
+          el.classList.remove('active');
+          if (entry.boundingClientRect.top < 0) {
+            el.classList.add('reveal-from-top');
+            el.classList.remove('reveal-from-bottom');
+          } else {
+            el.classList.add('reveal-from-bottom');
+            el.classList.remove('reveal-from-top');
+          }
+        }
+      });
+    }, {
+      threshold: 0.05,
+      rootMargin: '0px 0px -10px 0px'
+    });
+  }
+
+  function observeReveals(root = document) {
+    const elements = root.querySelectorAll('.reveal');
+    elements.forEach(el => {
+      if (prefersReducedMotionReveal || !revealObserver) {
+        el.classList.add('active');
+        return;
+      }
+
+      const rect = el.getBoundingClientRect();
+      const isHero = Boolean(el.closest('#hero'));
+      const isTall = el.offsetHeight > window.innerHeight * 0.85;
+      const inView = rect.top < window.innerHeight && rect.bottom > 0;
+
+      if (isHero || isTall || inView) {
+        el.classList.add('active');
+        el.classList.remove('reveal-from-top', 'reveal-from-bottom');
+      } else if (rect.top < 0) {
+        el.classList.remove('active');
+        el.classList.add('reveal-from-top');
+      } else {
+        el.classList.remove('active');
+        el.classList.add('reveal-from-bottom');
+      }
+
+      if (!observedRevealSet.has(el)) {
+        observedRevealSet.add(el);
+        revealObserver.observe(el);
       }
     });
-  }, {
-    threshold: 0.12,
-    rootMargin: '0px 0px -40px 0px'
-  });
+  }
 
-  revealElements.forEach(el => revealObserver.observe(el));
+  observeReveals(document);
 
   /* --------------------------------------------------------------------------
-     6. Interactive Calendar & Multi-Photo Album Engine (33 Months)
+     5b. Mobile Navigation Drawer Toggle
      -------------------------------------------------------------------------- */
-  const monthsData = [
+  const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const mobileNavDrawer = document.getElementById('mobile-nav-drawer');
+  if (mobileMenuBtn && mobileNavDrawer) {
+    mobileMenuBtn.addEventListener('click', () => {
+      const isHidden = mobileNavDrawer.classList.toggle('hidden');
+      mobileMenuBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+    mobileNavDrawer.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        mobileNavDrawer.classList.add('hidden');
+        mobileMenuBtn.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     6. Dynamic Interactive Calendar & Multi-Photo Album Engine
+     -------------------------------------------------------------------------- */
+  const BASELINE_SEED_MONTHS = [
     // Year 1 (Oct 2023 - Sep 2024)
     {
       id: '2023-10', monthName: 'October', year: 2023, yearCategory: 'year1', monthNum: 1, daysInMonth: 31, startDay: 0,
@@ -286,15 +391,15 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2023-12', monthName: 'December', year: 2023, yearCategory: 'year1', monthNum: 3, daysInMonth: 31, startDay: 5,
       photos: [
-        { id: 41, src: 'assets/photo4.jpg', date: 'December 13, 2023', day: 13, title: 'Mr. DIY Stroll', location: '📍 Mr. DIY Store', caption: 'Mr. DIY stroll memories walking through the store aisles together.' },
-        { id: 42, src: 'assets/photo5.jpg', date: 'December 13, 2023', day: 13, title: 'Mr. DIY Stroll Selfies', location: '📍 Mr. DIY Store', caption: 'Browsing around and taking cute selfies during our Mr. DIY stroll.' },
-        { id: 43, src: 'assets/birthday_collage_2023.png', date: 'December 24, 2023', day: 24, title: 'Happiest Birthday Bebbu!', location: '📍 Birthday Celebration', caption: 'Her first birthday together with us—a collage of happy faces and warm birthday wishes!' }
+        { id: 41, src: './assets/photo4.jpg', date: 'December 13, 2023', day: 13, title: 'Mr. DIY Stroll', location: '📍 Mr. DIY Store', caption: 'Mr. DIY stroll memories walking through the store aisles together.' },
+        { id: 42, src: './assets/photo5.jpg', date: 'December 13, 2023', day: 13, title: 'Mr. DIY Stroll Selfies', location: '📍 Mr. DIY Store', caption: 'Browsing around and taking cute selfies during our Mr. DIY stroll.' },
+        { id: 43, src: './assets/birthday_collage_2023.png', date: 'December 24, 2023', day: 24, title: 'Happiest Birthday Bebbu!', location: '📍 Birthday Celebration', caption: 'Her first birthday together with us—a collage of happy faces and warm birthday wishes!' }
       ]
     },
     {
       id: '2024-01', monthName: 'January', year: 2024, yearCategory: 'year1', monthNum: 4, daysInMonth: 31, startDay: 1,
       photos: [
-        { id: 5, src: 'assets/photo9.jpg', date: 'January 1, 2024', day: 1, title: 'New Year Silly Faces', location: '📍 Home Hangout', caption: 'Welcoming the new year with cute glasses and silly pose selfies!' }
+        { id: 5, src: './assets/photo9.jpg', date: 'January 1, 2024', day: 1, title: 'New Year Silly Faces', location: '📍 Home Hangout', caption: 'Welcoming the new year with cute glasses and silly pose selfies!' }
       ]
     },
     {
@@ -310,22 +415,22 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2024-04', monthName: 'April', year: 2024, yearCategory: 'year1', monthNum: 7, daysInMonth: 30, startDay: 1,
       photos: [
-        { id: 2, src: 'assets/photo2.jpg', date: 'April 6, 2024', day: 6, title: 'Sweet Cuddle Moments', location: '📍 Cozy Hugs', caption: 'Holding you tight and smiling together—my favorite place in the world.' }
+        { id: 2, src: './assets/photo2.jpg', date: 'April 6, 2024', day: 6, title: 'Sweet Cuddle Moments', location: '📍 Cozy Hugs', caption: 'Holding you tight and smiling together—my favorite place in the world.' }
       ]
     },
     {
       id: '2024-05', monthName: 'May', year: 2024, yearCategory: 'year1', monthNum: 8, daysInMonth: 31, startDay: 3,
       photos: [
-        { id: 91, src: 'assets/photo6.jpg', date: 'May 13, 2024', day: 13, title: 'Birthday Meetup Date', location: '📍 Birthday Meetup Date', caption: 'Meeting up on May 13, 2024 to celebrate my birthday together!' },
-        { id: 92, src: 'assets/photo7.jpg', date: 'May 13, 2024', day: 13, title: 'Birthday Celebration Moments', location: '📍 Birthday Meetup Date', caption: 'Special birthday date filled with smiles, warm moments, and endless love.' }
+        { id: 91, src: './assets/photo6.jpg', date: 'May 13, 2024', day: 13, title: 'Birthday Meetup Date', location: '📍 Birthday Meetup Date', caption: 'Meeting up on May 13, 2024 to celebrate my birthday together!' },
+        { id: 92, src: './assets/photo7.jpg', date: 'May 13, 2024', day: 13, title: 'Birthday Celebration Moments', location: '📍 Birthday Meetup Date', caption: 'Special birthday date filled with smiles, warm moments, and endless love.' }
       ]
     },
     {
       id: '2024-06', monthName: 'June', year: 2024, yearCategory: 'year1', monthNum: 9, daysInMonth: 30, startDay: 6,
       photos: [
-        { id: 101, src: 'assets/photo11.jpg', date: 'June 3, 2024', day: 3, title: 'June Outdoor Outing', location: '📍 Outdoor Stroll', caption: 'Capturing bright summer smiles together.' },
-        { id: 102, src: 'assets/photo12.jpg', date: 'June 3, 2024', day: 3, title: 'Bridge Trail Thumbs Up', location: '📍 Mountain Bridge Trail', caption: 'Adventure day outdoors walking along the scenic river trail.' },
-        { id: 103, src: 'assets/photo15.jpg', date: 'June 3, 2024', day: 3, title: 'Summer Hangout Memories', location: '📍 Cozy Hangout', caption: 'Relaxing together during sweet summer moments.' }
+        { id: 101, src: './assets/photo11.jpg', date: 'June 3, 2024', day: 3, title: 'June Outdoor Outing', location: '📍 Outdoor Stroll', caption: 'Capturing bright summer smiles together.' },
+        { id: 102, src: './assets/photo12.jpg', date: 'June 3, 2024', day: 3, title: 'Bridge Trail Thumbs Up', location: '📍 Mountain Bridge Trail', caption: 'Adventure day outdoors walking along the scenic river trail.' },
+        { id: 103, src: './assets/photo15.jpg', date: 'June 3, 2024', day: 3, title: 'Summer Hangout Memories', location: '📍 Cozy Hangout', caption: 'Relaxing together during sweet summer moments.' }
       ]
     },
     {
@@ -341,9 +446,9 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2024-09', monthName: 'September', year: 2024, yearCategory: 'year1', monthNum: 12, daysInMonth: 30, startDay: 0,
       photos: [
-        { id: 141, src: 'assets/photo13.jpg', date: 'September 1, 2024', day: 1, title: 'Red Cushion Lounge Selfies', location: '📍 Home Cozy Chill', caption: 'Relaxing behind the cozy red cushion with silly tongue out faces!' },
-        { id: 142, src: 'assets/photo14.jpg', date: 'September 1, 2024', day: 1, title: 'Couch Kissy Face Shenanigans', location: '📍 Home Cozy Chill', caption: 'Group selfie shenanigans with kissy faces and nonstop giggles.' },
-        { id: 143, src: 'assets/photo16.jpg', date: 'September 1, 2024', day: 1, title: 'Cute Pressed Lips Selfie', location: '📍 Home Cozy Chill', caption: 'Your cute little pressed lips expression that I adore so much!' }
+        { id: 141, src: './assets/photo13.jpg', date: 'September 1, 2024', day: 1, title: 'Red Cushion Lounge Selfies', location: '📍 Home Cozy Chill', caption: 'Relaxing behind the cozy red cushion with silly tongue out faces!' },
+        { id: 142, src: './assets/photo14.jpg', date: 'September 1, 2024', day: 1, title: 'Couch Kissy Face Shenanigans', location: '📍 Home Cozy Chill', caption: 'Group selfie shenanigans with kissy faces and nonstop giggles.' },
+        { id: 143, src: './assets/photo16.jpg', date: 'September 1, 2024', day: 1, title: 'Cute Pressed Lips Selfie', location: '📍 Home Cozy Chill', caption: 'Your cute little pressed lips expression that I adore so much!' }
       ]
     },
 
@@ -351,55 +456,55 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2024-10', monthName: 'October', year: 2024, yearCategory: 'year2', monthNum: 13, daysInMonth: 31, startDay: 2,
       photos: [
-        { id: 15, src: 'assets/anniversary_selfie.jpg', date: 'October 1, 2024', day: 1, title: '1st Anniversary Date Selfie', location: '📍 Anniversary Dinner Date', caption: 'Capturing our happy smiles together on our special 1st Anniversary date!' },
-        { id: 151, src: 'assets/anniversary_roses.jpg', date: 'October 1, 2024', day: 1, title: 'Handmade Blue Satin Roses Bouquet', location: '📍 1st Anniversary Gift', caption: 'A gorgeous bouquet of sparkling blue satin roses given to celebrate our 1st year of love.' },
-        { id: 152, src: 'assets/anniversary_walk.jpg', date: 'October 1, 2024', day: 1, title: 'Evening Stroll Under Fairy Lights', location: '📍 Night Promenade', caption: 'Walking under warm glowing lights together on our anniversary night.' }
+        { id: 15, src: './assets/anniversary_selfie.jpg', date: 'October 1, 2024', day: 1, title: '1st Anniversary Date Selfie', location: '📍 Anniversary Dinner Date', caption: 'Capturing our happy smiles together on our special 1st Anniversary date!' },
+        { id: 151, src: './assets/anniversary_roses.jpg', date: 'October 1, 2024', day: 1, title: 'Handmade Blue Satin Roses Bouquet', location: '📍 1st Anniversary Gift', caption: 'A gorgeous bouquet of sparkling blue satin roses given to celebrate our 1st year of love.' },
+        { id: 152, src: './assets/anniversary_walk.jpg', date: 'October 1, 2024', day: 1, title: 'Evening Stroll Under Fairy Lights', location: '📍 Night Promenade', caption: 'Walking under warm glowing lights together on our anniversary night.' }
       ]
     },
     {
       id: '2024-11', monthName: 'November', year: 2024, yearCategory: 'year2', monthNum: 14, daysInMonth: 30, startDay: 5,
       photos: [
-        { id: 16, src: 'assets/photo17.jpg', date: 'November 18, 2024', day: 18, title: 'Museum Exhibit Pictures', location: '📍 Glass Display Gallery', caption: 'Snapping pictures of intricate crafts and glass showcases.' }
+        { id: 16, src: './assets/photo17.jpg', date: 'November 18, 2024', day: 18, title: 'Museum Exhibit Pictures', location: '📍 Glass Display Gallery', caption: 'Snapping pictures of intricate crafts and glass showcases.' }
       ]
     },
     {
       id: '2024-12', monthName: 'December', year: 2024, yearCategory: 'year2', monthNum: 15, daysInMonth: 31, startDay: 0,
       photos: [
-        { id: 171, src: 'assets/gateway_rooftop_garden1.jpg', date: 'December 24, 2024', day: 24, title: 'Birthday Date at Rooftop Garden', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Celebrating her special birthday at Gateway Mall Cubao rooftop garden surrounded by greenery!' },
-        { id: 172, src: 'assets/gateway_rooftop_garden2.jpg', date: 'December 24, 2024', day: 24, title: 'Peace Signs & Silly Faces', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Throwing peace signs and making cute silly expressions together in the garden.' },
-        { id: 173, src: 'assets/gateway_rooftop_garden3.jpg', date: 'December 24, 2024', day: 24, title: 'Cute Garden Selfie Poses', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Sweet chin-resting pose with warm smiles during her birthday celebration date.' },
-        { id: 174, src: 'assets/gateway_photobooth_2024.jpg', date: 'December 24, 2024', day: 24, title: 'Korean Photobooth Photo Strip (인생네컷)', location: '📍 Korean Photobooth Studio, Cubao', caption: 'Taking cute photo booth strips with shark headbands, funny glasses, and big heart poses!' }
+        { id: 171, src: './assets/gateway_rooftop_garden1.jpg', date: 'December 24, 2024', day: 24, title: 'Birthday Date at Rooftop Garden', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Celebrating her special birthday at Gateway Mall Cubao rooftop garden surrounded by greenery!' },
+        { id: 172, src: './assets/gateway_rooftop_garden2.jpg', date: 'December 24, 2024', day: 24, title: 'Peace Signs & Silly Faces', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Throwing peace signs and making cute silly expressions together in the garden.' },
+        { id: 173, src: './assets/gateway_rooftop_garden3.jpg', date: 'December 24, 2024', day: 24, title: 'Cute Garden Selfie Poses', location: '📍 Gateway Mall Cubao, Rooftop Garden', caption: 'Sweet chin-resting pose with warm smiles during her birthday celebration date.' },
+        { id: 174, src: './assets/gateway_photobooth_2024.jpg', date: 'December 24, 2024', day: 24, title: 'Korean Photobooth Photo Strip (인생네컷)', location: '📍 Korean Photobooth Studio, Cubao', caption: 'Taking cute photo booth strips with shark headbands, funny glasses, and big heart poses!' }
       ]
     },
     {
       id: '2025-01', monthName: 'January', year: 2025, yearCategory: 'year2', monthNum: 16, daysInMonth: 31, startDay: 3,
       photos: [
-        { id: 18, src: 'assets/photo18.jpg', date: 'January 14, 2025', day: 14, title: 'White Bow & Museum Strolls', location: '📍 Art Exhibit', caption: 'Walking beside glass jars filled with history.' }
+        { id: 18, src: './assets/photo18.jpg', date: 'January 14, 2025', day: 14, title: 'White Bow & Museum Strolls', location: '📍 Art Exhibit', caption: 'Walking beside glass jars filled with history.' }
       ]
     },
     {
       id: '2025-02', monthName: 'February', year: 2025, yearCategory: 'year2', monthNum: 17, daysInMonth: 28, startDay: 6,
       photos: [
-        { id: 19, src: 'assets/photo8.jpg', date: 'February 14, 2025', day: 14, title: 'Valentine’s Cuddle Session', location: '📍 Home Hugs', caption: 'Resting on my chest with the funniest cute scrunchy face!' },
-        { id: 191, src: 'assets/valentines_date_2025.png', date: 'February 14, 2025', day: 14, title: 'Valentine’s Date & Roses', location: '📍 Valentine’s Date', caption: 'A quick but full of memories date—food, purple roses, chocolates, and endless love!' }
+        { id: 19, src: './assets/photo8.jpg', date: 'February 14, 2025', day: 14, title: 'Valentine’s Cuddle Session', location: '📍 Home Hugs', caption: 'Resting on my chest with the funniest cute scrunchy face!' },
+        { id: 191, src: './assets/valentines_date_2025.png', date: 'February 14, 2025', day: 14, title: 'Valentine’s Date & Roses', location: '📍 Valentine’s Date', caption: 'A quick but full of memories date—food, purple roses, chocolates, and endless love!' }
       ]
     },
     {
       id: '2025-03', monthName: 'March', year: 2025, yearCategory: 'year2', monthNum: 18, daysInMonth: 31, startDay: 6,
       photos: [
-        { id: 20, src: 'assets/photo19.jpg', date: 'March 22, 2025', day: 22, title: 'Ancient Artifacts Tour', location: '📍 History Hall', caption: 'Exploring dimly lit ancient sculpture rooms.' }
+        { id: 20, src: './assets/photo19.jpg', date: 'March 22, 2025', day: 22, title: 'Ancient Artifacts Tour', location: '📍 History Hall', caption: 'Exploring dimly lit ancient sculpture rooms.' }
       ]
     },
     {
       id: '2025-04', monthName: 'April', year: 2025, yearCategory: 'year2', monthNum: 19, daysInMonth: 30, startDay: 2,
       photos: [
-        { id: 21, src: 'assets/photo1.jpg', date: 'April 12, 2025', day: 12, title: 'Afternoon Mall Stroll', location: '📍 Plaza Walk', caption: 'Walking hand in hand through busy mall hallways.' }
+        { id: 21, src: './assets/photo1.jpg', date: 'April 12, 2025', day: 12, title: 'Afternoon Mall Stroll', location: '📍 Plaza Walk', caption: 'Walking hand in hand through busy mall hallways.' }
       ]
     },
     {
       id: '2025-05', monthName: 'May', year: 2025, yearCategory: 'year2', monthNum: 20, daysInMonth: 31, startDay: 4,
       photos: [
-        { id: 22, src: 'assets/photo5.jpg', date: 'May 18, 2025', day: 18, title: 'May Store Walk', location: '📍 Shopping Aisle', caption: 'Browsing through colorful water bottles and tumblers.' }
+        { id: 22, src: './assets/photo5.jpg', date: 'May 18, 2025', day: 18, title: 'May Store Walk', location: '📍 Shopping Aisle', caption: 'Browsing through colorful water bottles and tumblers.' }
       ]
     },
     {
@@ -411,22 +516,22 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2025-07', monthName: 'July', year: 2025, yearCategory: 'year2', monthNum: 22, daysInMonth: 31, startDay: 2,
       photos: [
-        { id: 23, src: 'assets/photo17.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍 National Museum of Natural History', caption: 'Browsing through colorful water bottles and tumblers.' },
-        { id: 231, src: 'assets/photo18.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍 National Museum of Natural History', caption: 'Browsing through colorful water bottles and tumblers.' },
-        { id: 232, src: 'assets/photo19.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍National Museum of Natural History', caption: 'Browsing through colorful water bottles and tumblers.' },
-        { id: 233, src: 'assets/photo20.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍National Museum of Natural History', caption: 'Enjoying a cool evening walk along the water.' }
+        { id: 23, src: './assets/photo17.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍 National Museum of Natural History', caption: 'Admiring the natural history exhibits and intricate specimens together.' },
+        { id: 231, src: './assets/photo18.jpg', date: 'July 1, 2025', day: 1, title: 'Museum Moments', location: '📍 National Museum of Natural History', caption: 'Walking through the sunlit atrium and gallery halls hand in hand.' },
+        { id: 232, src: './assets/photo19.jpg', date: 'July 1, 2025', day: 1, title: 'History Hall', location: '📍 National Museum of Natural History', caption: 'Taking in the classic museum architecture and timeless displays.' },
+        { id: 233, src: './assets/photo20.jpg', date: 'July 1, 2025', day: 1, title: 'Artifacts Gallery', location: '📍National Museum of Natural History', caption: 'Enjoying a cool evening walk along the water.' }
       ]
     },
     {
       id: '2025-08', monthName: 'August', year: 2025, yearCategory: 'year2', monthNum: 23, daysInMonth: 31, startDay: 5,
       photos: [
-        { id: 25, src: 'assets/photo17.jpg', date: 'August 9, 2025', day: 9, title: 'Museum Exhibit Photos', location: '📍 Cultural Display', caption: 'Capturing unique historic artifacts with your phone.' }
+        { id: 25, src: './assets/photo17.jpg', date: 'August 9, 2025', day: 9, title: 'Museum Exhibit Photos', location: '📍 Cultural Display', caption: 'Capturing unique historic artifacts with your phone.' }
       ]
     },
     {
       id: '2025-09', monthName: 'September', year: 2025, yearCategory: 'year2', monthNum: 24, daysInMonth: 30, startDay: 1,
       photos: [
-        { id: 26, src: 'assets/photo3.jpg', date: 'September 14, 2025', day: 14, title: '2 Years Journey', location: '📍 Mall Walkway', caption: 'Celebrating 24 full months together!' }
+        { id: 26, src: './assets/photo3.jpg', date: 'September 14, 2025', day: 14, title: '2 Years Journey', location: '📍 Mall Walkway', caption: 'Celebrating 24 full months together!' }
       ]
     },
 
@@ -434,80 +539,230 @@ document.addEventListener('DOMContentLoaded', () => {
     {
       id: '2025-10', monthName: 'October', year: 2025, yearCategory: 'year3', monthNum: 25, daysInMonth: 31, startDay: 3,
       photos: [
-        { id: 271, src: 'assets/arroceros_forest_canopy.jpg', date: 'October 5, 2025', day: 5, title: 'Arroceros Forest Park Walkway', location: '📍 Arroceros Forest Park, Manila', caption: 'Walking along the lush green elevated wooden trail on our late 2nd Anniversary celebration.' },
-        { id: 272, src: 'assets/arroceros_stairs_him.jpg', date: 'October 5, 2025', day: 5, title: '2nd Anniversary Date at Arroceros', location: '📍 Arroceros Forest Park, Manila', caption: 'Sitting on the wooden staircase surrounded by peaceful forest trees during our late 2nd anniversary date.' },
-        { id: 273, src: 'assets/arroceros_stairs_her_side.jpg', date: 'October 5, 2025', day: 5, title: 'Forest Park Moments', location: '📍 Arroceros Forest Park, Manila', caption: 'Looking out into the green canopy, enjoying a serene anniversary afternoon together.' },
-        { id: 274, src: 'assets/arroceros_stairs_her_candid.jpg', date: 'October 5, 2025', day: 5, title: 'Candid Forest Park Portrait', location: '📍 Arroceros Forest Park, Manila', caption: 'A sweet candid moment sitting on the wooden stairs in the heart of Manila’s urban forest.' },
-        { id: 275, src: 'assets/arroceros_stairs_her_smile.jpg', date: 'October 5, 2025', day: 5, title: 'Warm Anniversary Smile', location: '📍 Arroceros Forest Park, Manila', caption: 'Your beautiful smile captured on the wooden staircase, celebrating 2 full years of love.' },
-        { id: 276, src: 'assets/arroceros_stairs_her_tongue.jpg', date: 'October 5, 2025', day: 5, title: 'Playful Staircase Tongue-Out Pose', location: '📍 Arroceros Forest Park, Manila', caption: 'Silly and cute moment on the wooden staircase during our anniversary date!' },
-        { id: 277, src: 'assets/arroceros_stairs_her_gentle.jpg', date: 'October 5, 2025', day: 5, title: 'Gentle Smile on the Stairs', location: '📍 Arroceros Forest Park, Manila', caption: 'Your gentle gaze sitting comfortably on the forest park stairs.' },
-        { id: 278, src: 'assets/arroceros_railing_her_smile.jpg', date: 'October 5, 2025', day: 5, title: 'Railing Portrait by the Trees', location: '📍 Arroceros Forest Park, Manila', caption: 'Leaning on the wooden railing surrounded by beautiful green leaves.' },
-        { id: 279, src: 'assets/arroceros_stairs_her_pose.jpg', date: 'October 5, 2025', day: 5, title: 'Stairway Forest Portrait', location: '📍 Arroceros Forest Park, Manila', caption: 'Relaxing on the stairs, soaking in the natural peaceful breeze.' },
-        { id: 280, src: 'assets/arroceros_railing_her_tongue.jpg', date: 'October 5, 2025', day: 5, title: 'Silly Railing Pose', location: '📍 Arroceros Forest Park, Manila', caption: 'Making cute silly faces by the forest railing that always brighten my day!' },
-        { id: 281, src: 'assets/arroceros_tiesa_tree.jpg', date: 'October 5, 2025', day: 5, title: 'TIESA Tree Tag Sign', location: '📍 Arroceros Forest Park, Manila', caption: 'A cool tree tag sign hanging in the forest park during our anniversary stroll.' },
-        { id: 282, src: 'assets/kkv_sponges_wall.jpg', date: 'October 5, 2025', day: 5, title: 'Colorful Beauty Sponges Wall', location: '📍 KKV, Gateway Mall 2', caption: 'Admiring the aesthetic wall filled with colorful pastel beauty blender sponges at KKV!' },
-        { id: 283, src: 'assets/kkv_topdown_mirror_selfie.jpg', date: 'October 5, 2025', day: 5, title: 'Top-Down KKV Mirror Selfie', location: '📍 KKV, Gateway Mall 2', caption: 'Taking a silly top-down mirror selfie above the snack aisles at KKV Gateway Mall 2.' },
-        { id: 284, src: 'assets/kkv_store_mirror_selfie.jpg', date: 'October 5, 2025', day: 5, title: 'KKV Store Mirror Selfie', location: '📍 KKV, Gateway Mall 2', caption: 'Posing together in front of yellow KKV display frames with plushies and cute outfits!' }
+        { id: 271, src: './assets/arroceros_forest_canopy.jpg', date: 'October 5, 2025', day: 5, title: 'Arroceros Forest Park Walkway', location: '📍 Arroceros Forest Park, Manila', caption: 'Walking along the lush green elevated wooden trail on our late 2nd Anniversary celebration.' },
+        { id: 272, src: './assets/arroceros_stairs_him.jpg', date: 'October 5, 2025', day: 5, title: '2nd Anniversary Date at Arroceros', location: '📍 Arroceros Forest Park, Manila', caption: 'Sitting on the wooden staircase surrounded by peaceful forest trees during our late 2nd anniversary date.' },
+        { id: 273, src: './assets/arroceros_stairs_her_side.jpg', date: 'October 5, 2025', day: 5, title: 'Forest Park Moments', location: '📍 Arroceros Forest Park, Manila', caption: 'Looking out into the green canopy, enjoying a serene anniversary afternoon together.' },
+        { id: 274, src: './assets/arroceros_stairs_her_candid.jpg', date: 'October 5, 2025', day: 5, title: 'Candid Forest Park Portrait', location: '📍 Arroceros Forest Park, Manila', caption: 'A sweet candid moment sitting on the wooden stairs in the heart of Manila’s urban forest.' },
+        { id: 275, src: './assets/arroceros_stairs_her_smile.jpg', date: 'October 5, 2025', day: 5, title: 'Warm Anniversary Smile', location: '📍 Arroceros Forest Park, Manila', caption: 'Your beautiful smile captured on the wooden staircase, celebrating 2 full years of love.' },
+        { id: 276, src: './assets/arroceros_stairs_her_tongue.jpg', date: 'October 5, 2025', day: 5, title: 'Playful Staircase Tongue-Out Pose', location: '📍 Arroceros Forest Park, Manila', caption: 'Silly and cute moment on the wooden staircase during our anniversary date!' },
+        { id: 277, src: './assets/arroceros_stairs_her_gentle.jpg', date: 'October 5, 2025', day: 5, title: 'Gentle Smile on the Stairs', location: '📍 Arroceros Forest Park, Manila', caption: 'Your gentle gaze sitting comfortably on the forest park stairs.' },
+        { id: 278, src: './assets/arroceros_railing_her_smile.jpg', date: 'October 5, 2025', day: 5, title: 'Railing Portrait by the Trees', location: '📍 Arroceros Forest Park, Manila', caption: 'Leaning on the wooden railing surrounded by beautiful green leaves.' },
+        { id: 279, src: './assets/arroceros_stairs_her_pose.jpg', date: 'October 5, 2025', day: 5, title: 'Stairway Forest Portrait', location: '📍 Arroceros Forest Park, Manila', caption: 'Relaxing on the stairs, soaking in the natural peaceful breeze.' },
+        { id: 280, src: './assets/arroceros_railing_her_tongue.jpg', date: 'October 5, 2025', day: 5, title: 'Silly Railing Pose', location: '📍 Arroceros Forest Park, Manila', caption: 'Making cute silly faces by the forest railing that always brighten my day!' },
+        { id: 281, src: './assets/arroceros_tiesa_tree.jpg', date: 'October 5, 2025', day: 5, title: 'TIESA Tree Tag Sign', location: '📍 Arroceros Forest Park, Manila', caption: 'A cool tree tag sign hanging in the forest park during our anniversary stroll.' },
+        { id: 282, src: './assets/kkv_sponges_wall.jpg', date: 'October 5, 2025', day: 5, title: 'Colorful Beauty Sponges Wall', location: '📍 KKV, Gateway Mall 2', caption: 'Admiring the aesthetic wall filled with colorful pastel beauty blender sponges at KKV!' },
+        { id: 283, src: './assets/kkv_topdown_mirror_selfie.jpg', date: 'October 5, 2025', day: 5, title: 'Top-Down KKV Mirror Selfie', location: '📍 KKV, Gateway Mall 2', caption: 'Taking a silly top-down mirror selfie above the snack aisles at KKV Gateway Mall 2.' },
+        { id: 284, src: './assets/kkv_store_mirror_selfie.jpg', date: 'October 5, 2025', day: 5, title: 'KKV Store Mirror Selfie', location: '📍 KKV, Gateway Mall 2', caption: 'Posing together in front of yellow KKV display frames with plushies and cute outfits!' }
       ]
     },
     {
       id: '2025-11', monthName: 'November', year: 2025, yearCategory: 'year3', monthNum: 26, daysInMonth: 30, startDay: 6,
       photos: [
-        { id: 28, src: 'assets/photo18.jpg', date: 'November 10, 2025', day: 10, title: 'Museum Stroll & Ribbon', location: '📍 Art Exhibit', caption: 'Capturing your elegance in white ribbon bows.' }
+        { id: 28, src: './assets/photo18.jpg', date: 'November 10, 2025', day: 10, title: 'Museum Stroll & Ribbon', location: '📍 Art Exhibit', caption: 'Capturing your elegance in white ribbon bows.' }
       ]
     },
     {
       id: '2025-12', monthName: 'December', year: 2025, yearCategory: 'year3', monthNum: 27, daysInMonth: 31, startDay: 1,
       photos: [
-        { id: 291, src: 'assets/birthday_21st_collage.png', date: 'December 24, 2025', day: 24, title: 'Happy 21st Birthday Dra-Este Bebbu!', location: '📍 21st Birthday Celebration', caption: 'Celebrating her 21st birthday with a beautiful photo collage—campus strolls, sunny smiles, and graduation vibes!' },
-        { id: 292, src: 'assets/boat_lifevest.png', date: 'December 24, 2025', day: 24, title: 'Sunset Boat Ride Adventure', location: '📍 Boat on the Water', caption: 'Peace sign and kissy face on a boat at sunset—wearing a life vest and living the adventure!' },
-        { id: 29, src: 'assets/photo16.jpg', date: 'December 25, 2025', day: 25, title: 'Cozy Holiday Selfies', location: '📍 Home Warmth', caption: 'Taking cute festive selfies with silly expressions.' }
+        { id: 291, src: './assets/birthday_21st_collage.png', date: 'December 24, 2025', day: 24, title: 'Happy 21st Birthday Dra-Este Bebbu!', location: '📍 21st Birthday Celebration', caption: 'Celebrating her 21st birthday with a beautiful photo collage—campus strolls, sunny smiles, and graduation vibes!' },
+        { id: 292, src: './assets/boat_lifevest.png', date: 'December 24, 2025', day: 24, title: 'Sunset Boat Ride Adventure', location: '📍 Boat on the Water', caption: 'Peace sign and kissy face on a boat at sunset—wearing a life vest and living the adventure!' },
+        { id: 29, src: './assets/photo16.jpg', date: 'December 25, 2025', day: 25, title: 'Cozy Holiday Selfies', location: '📍 Home Warmth', caption: 'Taking cute festive selfies with silly expressions.' }
       ]
     },
     {
       id: '2026-01', monthName: 'January', year: 2026, yearCategory: 'year3', monthNum: 28, daysInMonth: 31, startDay: 4,
       photos: [
-        { id: 30, src: 'assets/photo20.jpg', date: 'January 1, 2026', day: 1, title: 'New Year Museum Date', location: '📍 Crimson Gallery', caption: 'Starting the new year with culture, history, and hand-in-hand strolls.' }
+        { id: 30, src: './assets/photo20.jpg', date: 'January 1, 2026', day: 1, title: 'New Year Museum Date', location: '📍 Crimson Gallery', caption: 'Starting the new year with culture, history, and hand-in-hand strolls.' }
       ]
     },
     {
       id: '2026-02', monthName: 'February', year: 2026, yearCategory: 'year3', monthNum: 29, daysInMonth: 28, startDay: 0,
       photos: [
-        { id: 31, src: 'assets/photo1.jpg', date: 'February 14, 2026', day: 14, title: 'Sweet Valentine Date', location: '📍 Red Ribbon Mall', caption: 'Valentine date filled with smiles and sweet cake.' }
+        { id: 31, src: './assets/photo1.jpg', date: 'February 14, 2026', day: 14, title: 'Sweet Valentine Date', location: '📍 Red Ribbon Mall', caption: 'Valentine date filled with smiles and sweet cake.' }
       ]
     },
     {
       id: '2026-03', monthName: 'March', year: 2026, yearCategory: 'year3', monthNum: 30, daysInMonth: 31, startDay: 0,
       photos: [
-        { id: 32, src: 'assets/photo19.jpg', date: 'March 18, 2026', day: 18, title: 'Ancient Artifacts Tour', location: '📍 Sculpture Room', caption: 'Admiring historical treasures in dim gallery lights.' }
+        { id: 32, src: './assets/photo19.jpg', date: 'March 18, 2026', day: 18, title: 'Ancient Artifacts Tour', location: '📍 Sculpture Room', caption: 'Admiring historical treasures in dim gallery lights.' }
       ]
     },
     {
       id: '2026-04', monthName: 'April', year: 2026, yearCategory: 'year3', monthNum: 31, daysInMonth: 30, startDay: 3,
       photos: [
-        { id: 33, src: 'assets/photo17.jpg', date: 'April 22, 2026', day: 22, title: 'Museum Photo Capture', location: '📍 Cultural Display Case', caption: 'Taking photos of historical relics and artifacts.' }
+        { id: 33, src: './assets/photo17.jpg', date: 'April 22, 2026', day: 22, title: 'Museum Photo Capture', location: '📍 Cultural Display Case', caption: 'Taking photos of historical relics and artifacts.' }
       ]
     },
     {
       id: '2026-05', monthName: 'May', year: 2026, yearCategory: 'year3', monthNum: 32, daysInMonth: 31, startDay: 5,
       photos: [
-        { id: 34, src: 'assets/photo9.jpg', date: 'May 16, 2026', day: 16, title: 'Sweet Indoor Couple Selfie', location: '📍 Cozy Hours', caption: 'Glasses, smiles, and leaning on each other.' }
+        { id: 34, src: './assets/photo9.jpg', date: 'May 16, 2026', day: 16, title: 'Sweet Indoor Couple Selfie', location: '📍 Cozy Hours', caption: 'Glasses, smiles, and leaning on each other.' }
       ]
     },
     {
       id: '2026-06', monthName: 'June', year: 2026, yearCategory: 'year3', monthNum: 33, daysInMonth: 30, startDay: 1,
       photos: [
-        { id: 35, src: 'assets/photo2.jpg', date: 'June 24, 2026', day: 24, title: 'Happy 33rd Monthsarry Bebbu!', location: '📍 Endless Love', caption: '33 Months of laughter, growth, and unconditional affection. Happy Monthsarry Bebbu!' }
+        { id: 35, src: './assets/photo2.jpg', date: 'June 24, 2026', day: 24, title: 'Happy 33rd Monthsarry Bebbu!', location: '📍 Endless Love', caption: '33 Months of laughter, growth, and unconditional affection. Happy Monthsarry Bebbu!' }
       ]
     }
   ];
+
+  // Flatten baseline memories into normalized records with YYYY-MM-DD
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  function toIsoDate(year, monthIndex, day) {
+    return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  function formatLongDate(isoDate) {
+    const [y, m, d] = isoDate.split('-').map(Number);
+    if (!y || !m || !d) return isoDate;
+    return `${MONTH_NAMES[m - 1]} ${d}, ${y}`;
+  }
+
+  const baselineMemories = [];
+  BASELINE_SEED_MONTHS.forEach(m => {
+    const [yStr, mStr] = m.id.split('-');
+    const y = Number(yStr);
+    const mIdx = Number(mStr) - 1;
+    m.photos.forEach(p => {
+      baselineMemories.push({
+        id: `base-${p.id}`,
+        memory_date: toIsoDate(y, mIdx, p.day),
+        day: p.day,
+        date: p.date,
+        src: p.src,
+        title: p.title,
+        location: p.location || '',
+        caption: p.caption || '',
+        is_hero_slide: false
+      });
+    });
+  });
+
+  // IndexedDB Storage for local static previews (avoids 5 MB localStorage quota)
+  const IDB_NAME = 'bebbu_memories_db';
+  const IDB_STORE = 'uploaded_memories';
+
+  function openMemoriesDB() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function loadIndexedDBMemories() {
+    try {
+      const db = await openMemoriesDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const store = tx.objectStore(IDB_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async function saveIndexedDBMemory(record) {
+    const db = await openMemoriesDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(record);
+      tx.oncomplete = () => resolve(record);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function compressImageToDataUrl(file, maxWidth = 1600) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/webp', 0.85);
+        resolve(dataUrl.startsWith('data:image/webp') ? dataUrl : canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Failed to load image'));
+      };
+      img.src = url;
+    });
+  }
+
+  function compressImageToBlob(file, maxWidth = 1600) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => resolve(blob || file),
+          'image/webp',
+          0.85
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      };
+      img.src = url;
+    });
+  }
 
   // DOM Elements
   const calendarContainer = document.getElementById('calendar-view-container');
   const gridContainer = document.getElementById('grid-view-container');
   const btnCalendarView = document.getElementById('btn-calendar-view');
   const btnGridView = document.getElementById('btn-grid-view');
-  const filterBtns = document.querySelectorAll('.filter-btn');
+  const btnAddPhoto = document.getElementById('btn-add-photo');
+  const filtersContainer = document.getElementById('gallery-filters');
+  const memoriesSubtitle = document.getElementById('memories-subtitle');
 
   const calendarModal = document.getElementById('calendar-album-modal');
   const calendarModalClose = document.getElementById('calendar-modal-close');
@@ -515,22 +770,176 @@ document.addEventListener('DOMContentLoaded', () => {
   const albumTitle = document.getElementById('album-title');
   const albumSubtitle = document.getElementById('album-subtitle');
   const albumPhotosGrid = document.getElementById('album-photos-grid');
+  const albumShowMonthBtn = document.getElementById('album-show-month-btn');
+  const albumAddPhotoBtn = document.getElementById('album-add-photo-btn');
+
+  // Add Memory Modal elements
+  const addMemoryModal = document.getElementById('add-memory-modal');
+  const addMemoryClose = document.getElementById('add-memory-close');
+  const addMemoryForm = document.getElementById('add-memory-form');
+  const addMemoryFilesInput = document.getElementById('add-memory-files');
+  const addMemoryPreview = document.getElementById('add-memory-preview');
+  const addMemoryDateInput = document.getElementById('add-memory-date');
+  const addMemoryLocationInput = document.getElementById('add-memory-location');
+  const addMemoryTitleInput = document.getElementById('add-memory-title-input');
+  const addMemoryCaptionInput = document.getElementById('add-memory-caption');
+  const addMemoryHeroCheckbox = document.getElementById('add-memory-hero');
+  const addMemoryStatus = document.getElementById('add-memory-status');
+  const addVoiceRecordBtn = document.getElementById('add-voice-record-btn');
+  const addVoiceDurationEl = document.getElementById('add-voice-duration');
+  const albumVoiceNotesEl = document.getElementById('album-voice-notes');
+
+  let recordedVoiceBlob = null;
+  let recordedVoiceSeconds = 0;
+  let activeMediaRecorder = null;
+  let voiceInterval = null;
+
+  if (addVoiceRecordBtn) {
+    addVoiceRecordBtn.addEventListener('click', async () => {
+      if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+        activeMediaRecorder.stop();
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mr = new MediaRecorder(stream);
+        const chunks = [];
+        const started = Date.now();
+        mr.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+        mr.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (voiceInterval) clearInterval(voiceInterval);
+          recordedVoiceBlob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+          recordedVoiceSeconds = Math.round((Date.now() - started) / 1000);
+          addVoiceRecordBtn.textContent = '🎙 Re-record Voice Note';
+          if (addVoiceDurationEl) addVoiceDurationEl.textContent = `Recorded ${recordedVoiceSeconds}s`;
+        };
+        activeMediaRecorder = mr;
+        mr.start();
+        addVoiceRecordBtn.textContent = '⏹ Stop Recording';
+        voiceInterval = setInterval(() => {
+          const secs = Math.round((Date.now() - started) / 1000);
+          if (addVoiceDurationEl) addVoiceDurationEl.textContent = `${secs}s / 60s`;
+          if (secs >= 60 && mr.state === 'recording') mr.stop();
+        }, 500);
+      } catch {
+        if (addMemoryStatus) addMemoryStatus.textContent = 'Microphone permission unavailable.';
+      }
+    });
+  }
 
   let currentViewMode = 'calendar';
   let currentActiveFilter = 'all';
-
-  // Master Flattened Memory Array for Lightbox
+  let allMemories = [...baselineMemories];
+  let monthsData = [];
   let allFlattenedPhotos = [];
-  monthsData.forEach(m => {
-    m.photos.forEach(p => {
-      allFlattenedPhotos.push({
-        src: p.src,
-        alt: p.title,
-        title: p.title,
-        desc: `${p.date} • ${p.location}\n${p.caption}`
+  let activeAlbumMonth = null;
+  let activeAlbumDay = null;
+  let lastRenderedMonthKey = '';
+
+  function buildDynamicMonths(memoriesList) {
+    const startYear = START_DATE.getFullYear(); // 2023
+    const startMonthIdx = START_DATE.getMonth(); // 9 (October)
+
+    const now = new Date();
+    let endYear = now.getFullYear();
+    let endMonthIdx = now.getMonth();
+
+    memoriesList.forEach(mem => {
+      if (!mem.memory_date) return;
+      const [y, m] = mem.memory_date.split('-').map(Number);
+      if (y && m) {
+        const mIdx = m - 1;
+        if (y > endYear || (y === endYear && mIdx > endMonthIdx)) {
+          endYear = y;
+          endMonthIdx = mIdx;
+        }
+      }
+    });
+
+    const totalMonths = Math.max(1, (endYear - startYear) * 12 + (endMonthIdx - startMonthIdx) + 1);
+    const byMonth = {};
+    memoriesList.forEach(mem => {
+      const key = (mem.memory_date || '').slice(0, 7);
+      if (!key) return;
+      if (!byMonth[key]) byMonth[key] = [];
+      byMonth[key].push(mem);
+    });
+
+    const result = [];
+    for (let i = 0; i < totalMonths; i++) {
+      const d = new Date(startYear, startMonthIdx + i, 1);
+      const y = d.getFullYear();
+      const mIdx = d.getMonth();
+      const id = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+      const monthNum = i + 1;
+      const yearNum = Math.floor((monthNum - 1) / 12) + 1;
+      const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
+      const startDay = d.getDay();
+      const photos = (byMonth[id] || []).slice().sort((a, b) => a.memory_date.localeCompare(b.memory_date));
+
+      result.push({
+        id,
+        monthName: MONTH_NAMES[mIdx],
+        year: y,
+        yearNum,
+        yearCategory: `year${yearNum}`,
+        monthNum,
+        totalMonths,
+        daysInMonth,
+        startDay,
+        photos
+      });
+    }
+
+    return result;
+  }
+
+  function rebuildFlattenedPhotos() {
+    allFlattenedPhotos = [];
+    monthsData.forEach(m => {
+      m.photos.forEach(p => {
+        allFlattenedPhotos.push({
+          id: p.id,
+          src: p.src,
+          alt: p.title,
+          title: p.title,
+          desc: `${p.date || formatLongDate(p.memory_date)}${p.location ? ' • ' + p.location : ''}\n${p.caption || ''}`
+        });
       });
     });
-  });
+  }
+
+  function renderFilterTabs() {
+    if (!filtersContainer) return;
+    const totalMonths = monthsData.length;
+    if (memoriesSubtitle) {
+      memoriesSubtitle.textContent = `${totalMonths} Months of Memories Captured in Time`;
+    }
+
+    const maxYearNum = monthsData.reduce((acc, m) => Math.max(acc, m.yearNum), 1);
+    let html = `<button class="filter-btn ${currentActiveFilter === 'all' ? 'active' : ''}" data-filter="all">All <span class="tabular-nums">${totalMonths}</span> Months</button>`;
+
+    for (let y = 1; y <= maxYearNum; y++) {
+      const startM = (y - 1) * 12 + 1;
+      const endM = Math.min(y * 12, totalMonths);
+      const startCalYear = 2023 + y - 1;
+      const endCalYear = startCalYear + 1;
+      const cat = `year${y}`;
+      html += `<button class="filter-btn ${currentActiveFilter === cat ? 'active' : ''}" data-filter="${cat}">Year ${y} • Months ${startM} - ${endM} (${startCalYear} - ${endCalYear})</button>`;
+    }
+
+    filtersContainer.innerHTML = html;
+    filtersContainer.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        filtersContainer.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentActiveFilter = btn.getAttribute('data-filter') || 'all';
+        renderCalendarView(currentActiveFilter);
+        renderGridView(currentActiveFilter);
+      });
+    });
+  }
 
   // Render Calendar Grid
   function renderCalendarView(filterCategory) {
@@ -542,48 +951,57 @@ document.addEventListener('DOMContentLoaded', () => {
       return m.yearCategory === filterCategory;
     });
 
-    filteredMonths.forEach(m => {
+    filteredMonths.forEach((m, idx) => {
       const card = document.createElement('div');
-      card.className = 'month-calendar-card reveal active';
+      card.className = 'month-calendar-card reveal';
+      card.style.setProperty('--reveal-delay', `${Math.min((idx % 5) * 40, 200)}ms`);
 
-      // Map day memories
       const memoryDaysMap = {};
       m.photos.forEach(p => {
-        memoryDaysMap[p.day] = p;
+        const dayNum = p.day || Number((p.memory_date || '').split('-')[2]);
+        if (!dayNum) return;
+        if (!memoryDaysMap[dayNum]) memoryDaysMap[dayNum] = [];
+        memoryDaysMap[dayNum].push(p);
       });
 
-      // Build Calendar Grid HTML
       let daysHtml = '';
-      // Empty padding days
       for (let i = 0; i < m.startDay; i++) {
         daysHtml += `<div class="cal-day empty"></div>`;
       }
-      // Days of the month
       for (let d = 1; d <= m.daysInMonth; d++) {
-        const memory = memoryDaysMap[d];
-        if (memory) {
+        const dayPhotos = memoryDaysMap[d] || [];
+        const isoDate = `${m.id}-${String(d).padStart(2, '0')}`;
+        if (dayPhotos.length > 0) {
+          const countPill = dayPhotos.length > 1 ? `<span class="cal-day-count">${dayPhotos.length}</span>` : '';
+          const label = `${m.monthName} ${d}, ${m.year} — ${dayPhotos.length} memor${dayPhotos.length === 1 ? 'y' : 'ies'}`;
           daysHtml += `
-            <div class="cal-day has-memory" data-month-id="${m.id}" data-day="${d}" title="${memory.title} (${memory.date})">
-              <span>${d}</span>
+            <div class="cal-day has-memory" role="button" tabindex="0" data-month-id="${m.id}" data-day="${d}" data-date="${isoDate}" title="${label}" aria-label="${label}">
+              <span class="tabular-nums">${d}</span>
               <span class="cal-heart">💖</span>
+              ${countPill}
             </div>
           `;
         } else {
-          daysHtml += `<div class="cal-day"><span>${d}</span></div>`;
+          const emptyLabel = `Add a photo for ${m.monthName} ${d}, ${m.year}`;
+          daysHtml += `
+            <div class="cal-day" role="button" tabindex="0" data-month-id="${m.id}" data-day="${d}" data-date="${isoDate}" title="${emptyLabel}" aria-label="${emptyLabel}">
+              <span class="tabular-nums">${d}</span>
+            </div>
+          `;
         }
       }
 
       const totalPhotos = m.photos.length;
-      const yearLabel = m.yearCategory === 'year1' ? 'Year 1' : (m.yearCategory === 'year2' ? 'Year 2' : 'Year 3');
+      const yearLabel = `Year ${m.yearNum}`;
 
       card.innerHTML = `
         <div class="month-header">
           <div class="month-title-group">
             <h3 class="month-name">${m.monthName} ${m.year}</h3>
-            <span class="month-year-sub">${yearLabel} • Month ${m.monthNum}</span>
+            <span class="month-year-sub">${yearLabel} • Month ${m.monthNum} of ${m.totalMonths}</span>
           </div>
           <button class="month-photo-badge" data-month-id="${m.id}">
-            📷 ${totalPhotos} ${totalPhotos === 1 ? 'Photo' : 'Photos'}
+            📷 <span class="tabular-nums">${totalPhotos}</span> ${totalPhotos === 1 ? 'Photo' : 'Photos'}
           </button>
         </div>
 
@@ -596,7 +1014,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
 
         <div class="month-card-footer">
-          <span class="month-memory-desc">${m.photos[0] ? m.photos[0].title : 'Memory Recorded'}</span>
+          <span class="month-memory-desc">${m.photos[0] ? m.photos[0].title : 'Click any date to add a memory'}</span>
           <button class="month-open-btn" data-month-id="${m.id}">
             Open Album →
           </button>
@@ -606,16 +1024,42 @@ document.addEventListener('DOMContentLoaded', () => {
       calendarContainer.appendChild(card);
     });
 
-    // Attach Click Events to Calendar Cells & Badges
-    calendarContainer.querySelectorAll('.has-memory, .month-photo-badge, .month-open-btn').forEach(el => {
-      el.addEventListener('click', (e) => {
+    // Attach click & keyboard events to all day cells and month album buttons
+    calendarContainer.querySelectorAll('.cal-day[data-date]').forEach(el => {
+      const handleDayActivate = () => {
         const monthId = el.getAttribute('data-month-id');
+        const day = Number(el.getAttribute('data-day'));
+        const isoDate = el.getAttribute('data-date');
         const selectedMonth = monthsData.find(m => m.id === monthId);
-        if (selectedMonth) {
-          openCalendarAlbumModal(selectedMonth);
+        if (!selectedMonth) return;
+
+        if (el.classList.contains('has-memory')) {
+          openCalendarAlbumModal(selectedMonth, day);
+        } else {
+          openAddMemoryModal(isoDate);
+        }
+      };
+
+      el.addEventListener('click', handleDayActivate);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleDayActivate();
         }
       });
     });
+
+    calendarContainer.querySelectorAll('.month-photo-badge, .month-open-btn').forEach(el => {
+      el.addEventListener('click', () => {
+        const monthId = el.getAttribute('data-month-id');
+        const selectedMonth = monthsData.find(m => m.id === monthId);
+        if (selectedMonth) {
+          openCalendarAlbumModal(selectedMonth, null);
+        }
+      });
+    });
+
+    observeReveals(calendarContainer);
   }
 
   // Render Grid View
@@ -628,20 +1072,23 @@ document.addEventListener('DOMContentLoaded', () => {
       return m.yearCategory === filterCategory;
     });
 
-    let globalPhotoIndex = 0;
+    let cardIdx = 0;
     filteredMonths.forEach(m => {
       m.photos.forEach(p => {
-        const currentIndex = allFlattenedPhotos.findIndex(item => item.title === p.title && item.src === p.src);
+        const currentIndex = allFlattenedPhotos.findIndex(item => item.id === p.id || (item.title === p.title && item.src === p.src));
         const card = document.createElement('div');
-        card.className = 'memory-card reveal active';
+        card.className = 'memory-card reveal';
+        card.style.setProperty('--reveal-delay', `${Math.min((cardIdx % 5) * 40, 200)}ms`);
+        cardIdx++;
         card.setAttribute('data-category', m.yearCategory);
 
-        const yearTag = m.yearCategory === 'year1' ? 'Year 1 • The Beginning' : (m.yearCategory === 'year2' ? 'Year 2 • Growing Together' : 'Year 3 • Forever & Always');
+        const yearTag = `Year ${m.yearNum} • Month ${m.monthNum}`;
+        const displayDate = p.date || formatLongDate(p.memory_date);
 
         card.innerHTML = `
           <div class="memory-img-wrapper" onclick="openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0})">
-            <img src="${p.src}" alt="${p.title}" class="memory-img">
-            <span class="memory-date-badge">${p.date}</span>
+            <img src="${p.src}" alt="${p.title} — ${displayDate}" class="memory-img">
+            <span class="memory-date-badge">${displayDate}</span>
             <div class="img-overlay">
               <span class="zoom-badge">🔍 Click to Expand</span>
             </div>
@@ -649,43 +1096,79 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="memory-content">
             <span class="memory-tag">${yearTag}</span>
             <h3 class="memory-title">${p.title}</h3>
-            <p class="memory-desc">${p.caption}</p>
+            <p class="memory-desc">${p.caption || ''}</p>
             <div class="memory-footer">
-              <span class="memory-location">${p.location}</span>
-              <span class="memory-index">Month ${m.monthNum} / 33</span>
+              <span class="memory-location">${p.location || ''}</span>
+              <span class="memory-index tabular-nums">Month ${m.monthNum} / ${m.totalMonths}</span>
             </div>
           </div>
         `;
         gridContainer.appendChild(card);
+        const gridImg = card.querySelector('img');
+        if (gridImg) attachImageFallback(gridImg, p.src);
       });
     });
+
+    observeReveals(gridContainer);
   }
 
-  // Open Calendar Album Modal
-  function openCalendarAlbumModal(monthObj) {
+  // Open Calendar Album Modal (filtered by day when filterDay is provided)
+  function openCalendarAlbumModal(monthObj, filterDay = null) {
     if (!calendarModal) return;
+    activeAlbumMonth = monthObj;
+    activeAlbumDay = filterDay;
 
-    const yearLabel = monthObj.yearCategory === 'year1' ? 'Year 1' : (monthObj.yearCategory === 'year2' ? 'Year 2' : 'Year 3');
-    albumBadge.textContent = `${yearLabel} • Month ${monthObj.monthNum} of 33`;
-    albumTitle.textContent = `${monthObj.monthName} ${monthObj.year} Photo Album`;
-    albumSubtitle.textContent = `Showing ${monthObj.photos.length} captured moment${monthObj.photos.length > 1 ? 's' : ''} from ${monthObj.monthName} ${monthObj.year}. Click any picture to view full-screen lightbox.`;
+    const photosToShow = filterDay !== null
+      ? monthObj.photos.filter(p => (p.day || Number((p.memory_date || '').split('-')[2])) === filterDay)
+      : monthObj.photos;
+
+    albumBadge.textContent = `YEAR ${monthObj.yearNum} • MONTH ${monthObj.monthNum} OF ${monthObj.totalMonths}`;
+    albumTitle.textContent = filterDay !== null
+      ? `${monthObj.monthName} ${filterDay}, ${monthObj.year}`
+      : `${monthObj.monthName} ${monthObj.year} Photo Album`;
+
+    if (photosToShow.length === 0) {
+      albumSubtitle.textContent = `No photos recorded yet for ${monthObj.monthName} ${monthObj.year}. Click "+ Add Photo to This Date" to add one!`;
+    } else {
+      albumSubtitle.textContent = `Showing ${photosToShow.length} captured moment${photosToShow.length > 1 ? 's' : ''}. Click any picture to view full-screen lightbox.`;
+    }
+
+    if (albumShowMonthBtn) {
+      if (filterDay !== null) {
+        albumShowMonthBtn.classList.remove('hidden');
+      } else {
+        albumShowMonthBtn.classList.add('hidden');
+      }
+    }
+
+    if (albumVoiceNotesEl) {
+      albumVoiceNotesEl.innerHTML = '';
+      const voiceEntries = allMemories.filter(m => m.voice_url && m.memory_date.startsWith(monthObj.id) && (filterDay === null || m.day === filterDay));
+      voiceEntries.forEach(vn => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.5rem 0.75rem;border-radius:12px;border:1px solid rgba(123,94,196,0.24);background:#FCFAFF;';
+        row.innerHTML = `<span style="font-size:0.84rem;font-weight:600;color:#2E1D57;">🎙 ${vn.title} (${vn.voice_duration || 0}s)</span><audio controls src="${vn.voice_url}" style="height:32px;"></audio>`;
+        albumVoiceNotesEl.appendChild(row);
+      });
+    }
 
     albumPhotosGrid.innerHTML = '';
 
-    monthObj.photos.forEach(p => {
-      const globalIndex = allFlattenedPhotos.findIndex(item => item.title === p.title && item.src === p.src);
+    photosToShow.forEach(p => {
+      const globalIndex = allFlattenedPhotos.findIndex(item => item.id === p.id || (item.title === p.title && item.src === p.src));
+      const displayDate = p.date || formatLongDate(p.memory_date);
 
       const photoCard = document.createElement('div');
       photoCard.className = 'album-photo-card';
       photoCard.innerHTML = `
         <div class="album-photo-img-wrapper">
-          <img src="${p.src}" alt="${p.title}" class="album-photo-img">
-          <span class="album-photo-date">${p.date}</span>
+          <img src="${p.src}" alt="${p.title} — ${displayDate}" class="album-photo-img">
+          <span class="album-photo-date">${displayDate}</span>
         </div>
         <div class="album-photo-details">
           <h4 class="album-photo-title">${p.title}</h4>
-          <p class="album-photo-caption">${p.caption}</p>
-          <span class="album-photo-location">${p.location}</span>
+          <p class="album-photo-caption">${p.caption || ''}</p>
+          <span class="album-photo-location">${p.location || ''}</span>
         </div>
       `;
 
@@ -695,6 +1178,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       albumPhotosGrid.appendChild(photoCard);
+      const albumImg = photoCard.querySelector('img');
+      if (albumImg) attachImageFallback(albumImg, p.src);
     });
 
     calendarModal.classList.add('active');
@@ -709,12 +1194,254 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.style.overflow = 'auto';
   }
 
+  if (albumShowMonthBtn) {
+    albumShowMonthBtn.addEventListener('click', () => {
+      if (activeAlbumMonth) openCalendarAlbumModal(activeAlbumMonth, null);
+    });
+  }
+
+  if (albumAddPhotoBtn) {
+    albumAddPhotoBtn.addEventListener('click', () => {
+      if (!activeAlbumMonth) return;
+      const dayNum = activeAlbumDay !== null ? activeAlbumDay : 1;
+      const prefill = `${activeAlbumMonth.id}-${String(dayNum).padStart(2, '0')}`;
+      closeCalendarAlbumModal();
+      openAddMemoryModal(prefill);
+    });
+  }
+
   if (calendarModalClose) {
     calendarModalClose.addEventListener('click', closeCalendarAlbumModal);
   }
   if (calendarModal) {
     calendarModal.addEventListener('click', (e) => {
       if (e.target === calendarModal) closeCalendarAlbumModal();
+    });
+  }
+
+  // Add Memory Modal Logic
+  function openAddMemoryModal(prefillDate) {
+    if (!addMemoryModal) return;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (addMemoryDateInput) addMemoryDateInput.value = prefillDate || todayIso;
+    if (addMemoryFilesInput) addMemoryFilesInput.value = '';
+    if (addMemoryPreview) addMemoryPreview.innerHTML = '';
+    if (addMemoryTitleInput) addMemoryTitleInput.value = '';
+    if (addMemoryLocationInput) addMemoryLocationInput.value = '';
+    if (addMemoryCaptionInput) addMemoryCaptionInput.value = '';
+    if (addMemoryHeroCheckbox) addMemoryHeroCheckbox.checked = false;
+    if (addMemoryStatus) addMemoryStatus.textContent = '';
+    recordedVoiceBlob = null;
+    recordedVoiceSeconds = 0;
+    if (addVoiceRecordBtn) addVoiceRecordBtn.textContent = '🎙 Record Voice Note (max 60s)';
+    if (addVoiceDurationEl) addVoiceDurationEl.textContent = '';
+
+    addMemoryModal.classList.add('active');
+    addMemoryModal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeAddMemoryModal() {
+    if (!addMemoryModal) return;
+    addMemoryModal.classList.remove('active');
+    addMemoryModal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = 'auto';
+  }
+
+  if (btnAddPhoto) {
+    btnAddPhoto.addEventListener('click', () => openAddMemoryModal());
+  }
+  if (addMemoryClose) {
+    addMemoryClose.addEventListener('click', closeAddMemoryModal);
+  }
+  if (addMemoryModal) {
+    addMemoryModal.addEventListener('click', (e) => {
+      if (e.target === addMemoryModal) closeAddMemoryModal();
+    });
+  }
+
+  if (addMemoryFilesInput && addMemoryPreview) {
+    addMemoryFilesInput.addEventListener('change', async () => {
+      addMemoryPreview.innerHTML = '';
+      const files = Array.from(addMemoryFilesInput.files || []);
+      files.forEach(f => {
+        const img = document.createElement('img');
+        img.src = URL.createObjectURL(f);
+        img.alt = f.name;
+        img.onload = () => URL.revokeObjectURL(img.src);
+        addMemoryPreview.appendChild(img);
+      });
+      if (files.length > 0 && addMemoryTitleInput && !addMemoryTitleInput.value.trim()) {
+        addMemoryTitleInput.value = files[0].name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+      }
+      // EXIF DateTimeOriginal auto-detection via exifr
+      if (files.length > 0 && window.exifr && typeof window.exifr.parse === 'function') {
+        try {
+          const parsed = await window.exifr.parse(files[0], ['DateTimeOriginal', 'CreateDate']);
+          const dt = parsed && (parsed.DateTimeOriginal || parsed.CreateDate);
+          if (dt instanceof Date && !Number.isNaN(dt.getTime()) && addMemoryDateInput) {
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            addMemoryDateInput.value = iso;
+            if (addMemoryStatus) addMemoryStatus.textContent = `Date from photo (EXIF): ${iso}`;
+          }
+        } catch {
+          // Ignore EXIF read failures
+        }
+      }
+    });
+  }
+
+  function refreshCalendarAndGallery(newHeroPhotos = []) {
+    monthsData = buildDynamicMonths(allMemories);
+    rebuildFlattenedPhotos();
+    renderFilterTabs();
+    renderCalendarView(currentActiveFilter);
+    renderGridView(currentActiveFilter);
+
+    if (newHeroPhotos.length > 0) {
+      newHeroPhotos.forEach(src => {
+        if (!HERO_PHOTOS.includes(src)) HERO_PHOTOS.unshift(src);
+      });
+      initHeroSlideshow();
+    }
+
+    const now = new Date();
+    lastRenderedMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  if (addMemoryForm) {
+    addMemoryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const files = Array.from(addMemoryFilesInput?.files || []);
+      const memoryDate = addMemoryDateInput?.value || '';
+      const baseTitle = addMemoryTitleInput?.value.trim() || 'Sweet Memory';
+      const location = addMemoryLocationInput?.value.trim() || '';
+      const caption = addMemoryCaptionInput?.value.trim() || '';
+      const isHero = Boolean(addMemoryHeroCheckbox?.checked);
+
+      if (files.length === 0 || !memoryDate) {
+        if (addMemoryStatus) addMemoryStatus.textContent = 'Please select at least one photo and a date.';
+        return;
+      }
+
+      if (addMemoryStatus) addMemoryStatus.textContent = 'Saving memory...';
+
+      const newRecords = [];
+      const newHeroUrls = [];
+      const apiBase = window.__BEBBU_API_BASE__ || '';
+      const token = window.__BEBBU_ID_TOKEN__ || '';
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const title = files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle;
+        const dayNum = Number(memoryDate.split('-')[2]);
+        const formattedDate = formatLongDate(memoryDate);
+        let savedRecord = null;
+
+        // Try Python FastAPI + Firebase signed upload when authenticated
+        if (token) {
+          try {
+            const compressedBlob = await compressImageToBlob(file, 1600);
+            const signRes = await fetch(`${apiBase}/api/uploads/sign`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                kind: 'display',
+                memory_date: memoryDate,
+                content_type: 'image/webp',
+                ext: 'webp'
+              })
+            });
+            if (signRes.ok) {
+              const signed = await signRes.json();
+              const putRes = await fetch(signed.upload_url, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'image/webp' },
+                body: compressedBlob
+              });
+              if (putRes.ok) {
+                const memRes = await fetch(`${apiBase}/api/memories`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                  },
+                  body: JSON.stringify({
+                    memory_date: memoryDate,
+                    title,
+                    location: location || null,
+                    caption: caption || null,
+                    storage_path: signed.storage_path,
+                    thumb_storage_path: signed.storage_path,
+                    is_hero_slide: isHero
+                  })
+                });
+                if (memRes.ok) {
+                  const created = await memRes.json();
+                  savedRecord = {
+                    id: created.memory.id,
+                    memory_date: memoryDate,
+                    day: dayNum,
+                    date: formattedDate,
+                    src: created.memory.image_url,
+                    title,
+                    location,
+                    caption,
+                    is_hero_slide: isHero
+                  };
+                }
+              }
+            }
+          } catch {
+            // Fall through to IndexedDB local persistence
+          }
+        }
+
+        // Local IndexedDB fallback (works on 127.0.0.1:5500 & offline)
+        if (!savedRecord) {
+          const dataUrl = await compressImageToDataUrl(file, 1600);
+          let voiceDataUrl = null;
+          if (i === 0 && recordedVoiceBlob) {
+            voiceDataUrl = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result);
+              reader.readAsDataURL(recordedVoiceBlob);
+            });
+          }
+          savedRecord = {
+            id: `local-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+            memory_date: memoryDate,
+            day: dayNum,
+            date: formattedDate,
+            src: dataUrl,
+            title,
+            location,
+            caption,
+            is_hero_slide: isHero,
+            voice_url: voiceDataUrl,
+            voice_duration: i === 0 ? recordedVoiceSeconds : 0
+          };
+          await saveIndexedDBMemory(savedRecord);
+        }
+
+        newRecords.push(savedRecord);
+        if (isHero) newHeroUrls.push(savedRecord.src);
+      }
+
+      allMemories = [...allMemories, ...newRecords];
+      refreshCalendarAndGallery(newHeroUrls);
+
+      const uploadedMonthId = memoryDate.slice(0, 7);
+      const uploadedDay = Number(memoryDate.split('-')[2]);
+      const targetMonthObj = monthsData.find(m => m.id === uploadedMonthId);
+
+      closeAddMemoryModal();
+      if (targetMonthObj) {
+        openCalendarAlbumModal(targetMonthObj, uploadedDay);
+      }
     });
   }
 
@@ -726,6 +1453,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentViewMode = 'calendar';
       calendarContainer.classList.remove('hidden');
       gridContainer.classList.add('hidden');
+      observeReveals(calendarContainer);
     });
 
     btnGridView.addEventListener('click', () => {
@@ -734,24 +1462,79 @@ document.addEventListener('DOMContentLoaded', () => {
       currentViewMode = 'grid';
       gridContainer.classList.remove('hidden');
       calendarContainer.classList.add('hidden');
+      observeReveals(gridContainer);
     });
   }
 
-  // Filter Tabs
-  filterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      filterBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentActiveFilter = btn.getAttribute('data-filter');
+  // Initial Hydrate: Baseline + IndexedDB + Optional FastAPI /api/memories
+  async function initDynamicCalendar() {
+    const localSaved = await loadIndexedDBMemories();
+    let apiMemories = [];
+    try {
+      const res = await fetch('/api/memories');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.memories)) {
+          apiMemories = data.memories.map(m => ({
+            id: m.id,
+            memory_date: m.memory_date,
+            day: Number((m.memory_date || '').split('-')[2]),
+            date: formatLongDate(m.memory_date),
+            src: m.image_url,
+            title: m.title,
+            location: m.location || '',
+            caption: m.caption || '',
+            is_hero_slide: Boolean(m.is_hero_slide)
+          }));
+        }
+      }
+    } catch {
+      // Offline / Live Server preview mode
+    }
 
-      renderCalendarView(currentActiveFilter);
-      renderGridView(currentActiveFilter);
+    const merged = [...baselineMemories];
+    const seen = new Set(merged.map(m => `${m.memory_date}::${m.title}`));
+    [...apiMemories, ...localSaved].forEach(m => {
+      const k = `${m.memory_date}::${m.title}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        merged.push(m);
+      }
     });
-  });
 
-  // Initial Render of Calendar and Grid Views
-  renderCalendarView('all');
-  renderGridView('all');
+    allMemories = merged;
+    const heroExtras = allMemories.filter(m => m.is_hero_slide).map(m => m.src);
+    refreshCalendarAndGallery(heroExtras);
+  }
+
+  initDynamicCalendar();
+
+  // Auto-generate new month card at midnight on the 1st of every month & on tab focus
+  function checkMonthRollover() {
+    const now = new Date();
+    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    if (lastRenderedMonthKey && key !== lastRenderedMonthKey) {
+      updateDynamicTitles();
+      updateMilestones();
+      refreshCalendarAndGallery();
+    }
+  }
+
+  function scheduleMidnightRollover() {
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+    const msUntilMidnight = Math.max(1000, nextMidnight.getTime() - now.getTime());
+    setTimeout(() => {
+      checkMonthRollover();
+      scheduleMidnightRollover();
+    }, Math.min(msUntilMidnight, 2147483647));
+  }
+
+  scheduleMidnightRollover();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkMonthRollover();
+  });
+  window.addEventListener('focus', checkMonthRollover);
 
   /* --------------------------------------------------------------------------
      7. High-Resolution Lightbox Modal Engine with Smooth Crisp Zoom
@@ -797,6 +1580,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     lightboxTargetImg.src = data.src;
     lightboxTargetImg.alt = data.title;
+    attachImageFallback(lightboxTargetImg, data.src);
     lightboxTitle.textContent = data.title;
     lightboxDesc.textContent = data.desc;
     lightboxCounter.textContent = `${currentGalleryIndex + 1} / ${allFlattenedPhotos.length}`;
@@ -850,8 +1634,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Keyboard Shortcuts
+  // Keyboard Shortcuts & Touch Swipe / Double-Tap Zoom for Modals & Lightbox
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (addMemoryModal && addMemoryModal.classList.contains('active')) {
+        closeAddMemoryModal();
+        return;
+      }
+      if (calendarModal && calendarModal.classList.contains('active')) {
+        closeCalendarAlbumModal();
+        return;
+      }
+    }
     if (!lightboxModal || !lightboxModal.classList.contains('active')) return;
 
     if (e.key === 'Escape') closeLightbox();
@@ -860,6 +1654,30 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.key === '+' || e.key === '=') zoomIn();
     if (e.key === '-') zoomOut();
   });
+
+  if (lightboxModal) {
+    let touchStartX = 0;
+    let lastTapTs = 0;
+    lightboxModal.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        const now = Date.now();
+        if (now - lastTapTs < 300) {
+          currentZoomScale = currentZoomScale > 1.2 ? 1 : 2;
+          applyImageZoom();
+        }
+        lastTapTs = now;
+      }
+    }, { passive: true });
+
+    lightboxModal.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length === 1 && currentZoomScale <= 1.1) {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (dx > 55) navigateLightbox(-1);
+        else if (dx < -55) navigateLightbox(1);
+      }
+    }, { passive: true });
+  }
 
   /* --------------------------------------------------------------------------
      8. Ed Sheeran - "Perfect" Romantic Music Player Engine
@@ -953,11 +1771,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 4000);
   }
 
+  function updateMusicBtnLabel() {
+    if (!musicBtnText) return;
+    const isNarrow = window.innerWidth < 400;
+    if (isPlayingMusic) {
+      musicBtnText.textContent = isNarrow ? 'Pause' : 'Pause "Perfect"';
+    } else {
+      musicBtnText.textContent = isNarrow ? 'Play' : 'Play "Perfect"';
+    }
+    if (musicBtn) musicBtn.setAttribute('aria-pressed', String(isPlayingMusic));
+  }
+
+  updateMusicBtnLabel();
+  window.addEventListener('resize', updateMusicBtnLabel);
+
   function toggleMusic() {
     isPlayingMusic = !isPlayingMusic;
+    updateMusicBtnLabel();
 
     if (isPlayingMusic) {
-      musicBtnText.textContent = 'Pause "Perfect"';
       soundWave.classList.add('playing');
 
       if (bgAudio) {
@@ -971,7 +1803,6 @@ document.addEventListener('DOMContentLoaded', () => {
         startSynthEngine();
       }
     } else {
-      musicBtnText.textContent = 'Play "Perfect"';
       soundWave.classList.remove('playing');
       if (bgAudio) {
         bgAudio.pause();
@@ -986,11 +1817,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (musicBtn) musicBtn.addEventListener('click', toggleMusic);
 
   /* --------------------------------------------------------------------------
-     9. Floating Rose Petals / Hearts Background Canvas Engine
+     9. Starlight Sparkles & Glowing Orbs Galaxy Canvas Engine
      -------------------------------------------------------------------------- */
   const canvas = document.getElementById('particles-canvas');
   if (canvas) {
     const ctx = canvas.getContext('2d');
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
 
@@ -1000,50 +1832,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const particles = [];
-    const particleCount = 28;
+    const particleCount = 42;
 
-    class Petal {
+    class StarSparkle {
       constructor() {
-        this.reset();
+        this.reset(true);
       }
 
-      reset() {
+      reset(initial = false) {
         this.x = Math.random() * width;
-        this.y = Math.random() * -height;
-        this.size = Math.random() * 8 + 6;
-        this.speedY = Math.random() * 1.2 + 0.6;
-        this.speedX = Math.sin(Math.random() * Math.PI) * 0.8;
-        this.rotation = Math.random() * 360;
-        this.rotationSpeed = (Math.random() - 0.5) * 1.5;
-        this.opacity = Math.random() * 0.4 + 0.2;
-        this.color = Math.random() > 0.4 ? 'rgba(232, 165, 152, ' : 'rgba(212, 163, 115, ';
+        this.y = initial ? Math.random() * height : height + 16;
+        this.isStar = Math.random() > 0.35;
+        this.size = this.isStar ? Math.random() * 5.5 + 3.5 : Math.random() * 2.5 + 1.2;
+        this.speedY = Math.random() * 0.45 + 0.15;
+        this.speedX = (Math.random() - 0.5) * 0.25;
+        this.phase = Math.random() * Math.PI * 2;
+        this.twinkleSpeed = Math.random() * 0.035 + 0.015;
+        const palette = [
+          'rgba(253, 224, 71, ',   // #FDE047 warm yellow
+          'rgba(254, 240, 138, ',  // #FEF08A soft starlight yellow
+          'rgba(255, 255, 255, '   // crisp white
+        ];
+        this.color = palette[Math.floor(Math.random() * palette.length)];
       }
 
       update() {
-        this.y += this.speedY;
-        this.x += Math.sin(this.y * 0.01) * 0.8 + this.speedX;
-        this.rotation += this.rotationSpeed;
+        if (prefersReducedMotion) return;
+        this.y -= this.speedY;
+        this.x += this.speedX;
+        this.phase += this.twinkleSpeed;
 
-        if (this.y > height + 20) {
-          this.reset();
+        if (this.y < -16) {
+          this.reset(false);
         }
       }
 
       draw() {
+        const twinkle = 0.45 + 0.45 * Math.sin(this.phase);
+        const alpha = Math.min(0.9, twinkle);
         ctx.save();
         ctx.translate(this.x, this.y);
-        ctx.rotate((this.rotation * Math.PI) / 180);
-        ctx.beginPath();
-        ctx.fillStyle = this.color + this.opacity + ')';
-        // Draw soft petal / oval
-        ctx.ellipse(0, 0, this.size, this.size * 0.6, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = this.color + alpha + ')';
+        ctx.shadowColor = this.color + '0.7)';
+        ctx.shadowBlur = this.isStar ? 8 : 6;
+
+        if (this.isStar) {
+          // 4-point starlight sparkle
+          const rOuter = this.size;
+          const rInner = this.size * 0.28;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const r = i % 2 === 0 ? rOuter : rInner;
+            const angle = (i * Math.PI) / 4;
+            const px = Math.cos(angle) * r;
+            const py = Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Tiny glowing starlight orb
+          ctx.beginPath();
+          ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
 
     for (let i = 0; i < particleCount; i++) {
-      particles.push(new Petal());
+      particles.push(new StarSparkle());
     }
 
     function animateParticles() {
@@ -1052,7 +1911,9 @@ document.addEventListener('DOMContentLoaded', () => {
         p.update();
         p.draw();
       });
-      requestAnimationFrame(animateParticles);
+      if (!prefersReducedMotion) {
+        requestAnimationFrame(animateParticles);
+      }
     }
 
     animateParticles();
@@ -1097,5 +1958,1266 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  /* --------------------------------------------------------------------------
+     11. "Our Story in Numbers" Live Milestone Counter Strip
+     -------------------------------------------------------------------------- */
+  function updateMilestones() {
+    const now = new Date();
+    const diffMs = Math.max(0, now - START_DATE);
+    const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const totalMonths = getCompletedMonths(START_DATE);
+
+    const milestoneDays = document.getElementById('milestone-days');
+    if (milestoneDays) {
+      milestoneDays.textContent = totalDays.toLocaleString();
+    }
+
+    const milestoneMonths = document.getElementById('milestone-months');
+    if (milestoneMonths) {
+      milestoneMonths.textContent = totalMonths.toLocaleString();
+    }
+  }
+
+  updateMilestones();
+
+  /* --------------------------------------------------------------------------
+     12. "Open When..." Interactive Digital Notes Controller
+     -------------------------------------------------------------------------- */
+  const OPEN_WHEN_NOTES = {
+    'miss-me': {
+      title: 'Open when you miss me',
+      subtitle: 'A gentle reminder that distance means nothing',
+      tag: 'Always With You',
+      photo: './assets/photo2.jpg',
+      photoCaption: 'Sweet cuddle moments • Holding each other close',
+      paragraphs: [
+        "Hey my love, if you're reading this, I'm probably missing you just as much—if not a million times more.",
+        "Whenever the miles or busy days feel heavy, close your eyes and remember my hands holding yours, our quiet shared giggles, and the comfort of resting on my chest.",
+        "I am always only one call or one thought away, and no amount of distance can ever change how deeply and endlessly I love you. You are never truly alone—my heart is right there with you."
+      ]
+    },
+    'exhausting-day': {
+      title: 'Open when you had an exhausting day',
+      subtitle: 'Unpack your heavy thoughts and breathe',
+      tag: 'Safe Haven',
+      photo: './assets/photo8.jpg',
+      photoCaption: 'Cozy warmth & rest • My safe place',
+      paragraphs: [
+        "Take a deep breath, drop your shoulders, and let go of everything that drained your energy today.",
+        "You worked so hard, and I am so endlessly proud of how resilient and amazing you are. Tonight, let the worries wait. Slip into something soft and warm, drink some water, and allow your mind to completely unwind.",
+        "Even on the heaviest days, you are the strongest person I know—and I will always be your soft place to land. Rest well tonight, my favorite person."
+      ]
+    },
+    'cant-sleep': {
+      title: "Open when you can't sleep",
+      subtitle: 'For the quiet hours when your thoughts keep you awake',
+      tag: 'Sweet Dreams',
+      photo: './assets/anniversary_walk.jpg',
+      photoCaption: 'Under the warm evening lights • Hand in hand',
+      paragraphs: [
+        "It is late, the world is quiet, and your mind is still racing. I wish I was right beside you to pull the blanket over your shoulders, stroke your hair, and whisper silly stories until your eyes grow heavy.",
+        "Put on our song ('Perfect'), close your eyes, and think about all the sunlit days and laughter waiting ahead of us.",
+        "Tonight is just for resting. You are completely safe, you are deeply cherished, and I love you to the moon and back. Sleep softly, bebbu."
+      ]
+    },
+    'know-how-loved': {
+      title: 'Open when you need to know how loved you are',
+      subtitle: 'In case you ever forget for even a heartbeat',
+      tag: 'Forever & Always',
+      photo: './assets/anniversary_roses.jpg',
+      photoCaption: 'Handmade sparkling blue satin roses • Sealed with love',
+      paragraphs: [
+        "Just in case life gets noisy and you ever doubt it for even a single second: you are the greatest gift of my life.",
+        "I love the way your eyes sparkle when you smile, your patient kindness, your gentle heart, and even your playful attitudes that always make me laugh.",
+        "Loving you is the easiest and most natural thing I have ever done. You are my home, my best friend, my greatest adventure, and my forever. Never forget how irreplaceable you are to me."
+      ]
+    }
+  };
+
+  const openWhenModal = document.getElementById('openwhen-modal');
+  const openWhenBackdrop = document.getElementById('openwhen-backdrop');
+  const openWhenCloseBtn = document.getElementById('openwhen-modal-close');
+  const openWhenTag = document.getElementById('openwhen-modal-tag');
+  const openWhenTitle = document.getElementById('openwhen-modal-title');
+  const openWhenSubtitle = document.getElementById('openwhen-modal-subtitle');
+  const openWhenPhotoContainer = document.getElementById('openwhen-photo-container');
+  const openWhenImg = document.getElementById('openwhen-modal-img');
+  const openWhenCaption = document.getElementById('openwhen-modal-caption');
+  const openWhenText = document.getElementById('openwhen-modal-text');
+  const openWhenCards = document.querySelectorAll('.openwhen-card');
+
+  function openNoteModal(noteId) {
+    const note = OPEN_WHEN_NOTES[noteId];
+    if (!note || !openWhenModal) return;
+
+    if (openWhenTag) openWhenTag.textContent = note.tag;
+    if (openWhenTitle) openWhenTitle.textContent = note.title;
+    if (openWhenSubtitle) openWhenSubtitle.textContent = note.subtitle;
+
+    if (note.photo && openWhenPhotoContainer && openWhenImg) {
+      openWhenImg.src = note.photo;
+      openWhenImg.alt = note.title;
+      if (openWhenCaption) openWhenCaption.textContent = note.photoCaption || '';
+      openWhenPhotoContainer.style.display = 'block';
+    } else if (openWhenPhotoContainer) {
+      openWhenPhotoContainer.style.display = 'none';
+    }
+
+    if (openWhenText) {
+      openWhenText.innerHTML = note.paragraphs.map(p => `<p>${p}</p>`).join('');
+    }
+
+    openWhenModal.classList.add('active');
+    openWhenModal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeNoteModal() {
+    if (!openWhenModal) return;
+    openWhenModal.classList.remove('active');
+    openWhenModal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  openWhenCards.forEach(card => {
+    const noteId = card.getAttribute('data-note-id');
+    card.addEventListener('click', () => openNoteModal(noteId));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openNoteModal(noteId);
+      }
+    });
+  });
+
+  if (openWhenCloseBtn) openWhenCloseBtn.addEventListener('click', closeNoteModal);
+  if (openWhenBackdrop) openWhenBackdrop.addEventListener('click', closeNoteModal);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && openWhenModal && openWhenModal.classList.contains('active')) {
+      closeNoteModal();
+    }
+  });
+
+  /* --------------------------------------------------------------------------
+     13. Floating "Send a Virtual Hug" Micro-Interaction
+     -------------------------------------------------------------------------- */
+  const hugBtn = document.getElementById('virtual-hug-btn');
+  const hugToast = document.getElementById('virtual-hug-toast');
+  const hugToastText = document.getElementById('virtual-hug-toast-text');
+
+  const VIRTUAL_HUG_MESSAGES = [
+    "Sending you the warmest, tightest hug right now! 🫂💖",
+    "Drink some water and take a cozy breath, bebbu! 💧✨",
+    "You are my absolute favorite thought today and always. 🌸",
+    "Wrapped in my arms, even when we're miles apart. 🧸",
+    "You make my entire world softer and brighter. ✨",
+    "Just a little reminder that you are unconditionally loved. ♥",
+    "I am so endlessly proud of you, today and every day. 🌷",
+    "No matter what happens, you will always be my safe place. 🏡"
+  ];
+
+  let currentHugMessageIndex = 0;
+  let toastTimeout = null;
+
+  function showHugToast() {
+    if (!hugToast || !hugToastText) return;
+
+    // Cycle to next sweet phrase
+    const message = VIRTUAL_HUG_MESSAGES[currentHugMessageIndex % VIRTUAL_HUG_MESSAGES.length];
+    hugToastText.textContent = message;
+    currentHugMessageIndex++;
+
+    hugToast.classList.add('active');
+
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      hugToast.classList.remove('active');
+    }, 3200);
+  }
+
+  function spawnHugHearts(originX, originY) {
+    const heartSymbols = ['♥', '💜', '💛', '✨', '🌸', '🌼', '🤍'];
+    const heartColors = ['#7B5EC4', '#9B7EDE', '#B59AF0', '#FDE047', '#5B4391'];
+    const count = 16;
+
+    for (let i = 0; i < count; i++) {
+      const heart = document.createElement('div');
+      heart.className = 'floating-hug-heart';
+      heart.textContent = heartSymbols[Math.floor(Math.random() * heartSymbols.length)];
+
+      const color = heartColors[Math.floor(Math.random() * heartColors.length)];
+      heart.style.color = color;
+      heart.style.fontSize = `${Math.random() * 1.4 + 1.1}rem`;
+      heart.style.left = `${originX}px`;
+      heart.style.top = `${originY}px`;
+
+      // Set random drift trajectories for CSS keyframe animation
+      const txMid = (Math.random() - 0.5) * 160;
+      const txEnd = (Math.random() - 0.5) * 280;
+      const rotMid = (Math.random() - 0.5) * 60;
+      const rotEnd = (Math.random() - 0.5) * 120;
+      const duration = (Math.random() * 0.8 + 1.4).toFixed(2);
+
+      heart.style.setProperty('--tx-mid', `${txMid}px`);
+      heart.style.setProperty('--tx-end', `${txEnd}px`);
+      heart.style.setProperty('--rot-mid', `${rotMid}deg`);
+      heart.style.setProperty('--rot-end', `${rotEnd}deg`);
+      heart.style.setProperty('--duration', `${duration}s`);
+
+      document.body.appendChild(heart);
+
+      setTimeout(() => {
+        heart.remove();
+      }, parseFloat(duration) * 1000 + 100);
+    }
+  }
+
+  if (hugBtn) {
+    hugBtn.addEventListener('click', (e) => {
+      const rect = hugBtn.getBoundingClientRect();
+      const originX = rect.left + rect.width / 2;
+      const originY = rect.top + rect.height / 2;
+
+      spawnHugHearts(originX, originY);
+      showHugToast();
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     14. Hyper-Detailed Botanical & Fantasy Daisy Bouquet (<canvas> High-DPI)
+     -------------------------------------------------------------------------- */
+  function initBouquetSection() {
+    const section = document.getElementById('bouquet');
+    const canvasHost = document.getElementById('bouquet-canvas');
+    if (!section || !canvasHost) return;
+
+    const countDisplay = document.getElementById('bouquet-count-display');
+    const tagInput = document.getElementById('bouquet-tag-input');
+    const replayBtn = document.getElementById('bouquet-replay-btn');
+    const saveBtn = document.getElementById('bouquet-save-btn');
+    const statusMsg = document.getElementById('bouquet-status-msg');
+    const countBtns = section.querySelectorAll('[data-stem-count]');
+    const shadeBtns = section.querySelectorAll('[data-shade-preset]');
+    const ribbonBtns = section.querySelectorAll('[data-ribbon-accent]');
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const STORAGE_KEY = 'bebbu_custom_bouquet';
+
+    const LOGICAL_W = 460;
+    const LOGICAL_H = 480;
+
+    const SHADE_PRESETS = {
+      'soft-lilac': [
+        { throat: '#F5F0FF', mid: '#E4D4FF', tip: '#C4A7FA', rim: '#FDFBFF' },
+        { throat: '#F5F0FF', mid: '#DCC9FF', tip: '#B997F8', rim: '#FFFFFF' },
+      ],
+      'pastel-orchid': [
+        { throat: '#F5F0FF', mid: '#DFC5FF', tip: '#A87CF5', rim: '#F7EFFF' },
+        { throat: '#F5F0FF', mid: '#D4B0FE', tip: '#9A6CEB', rim: '#FDFBFF' },
+      ],
+      'lavender-mix': [
+        { throat: '#F5F0FF', mid: '#E4D4FF', tip: '#C4A7FA', rim: '#FFFFFF' },
+        { throat: '#F5F0FF', mid: '#DFC5FF', tip: '#A87CF5', rim: '#F7EFFF' },
+        { throat: '#F5F0FF', mid: '#CFD5FF', tip: '#9B8CF7', rim: '#FCFAFF' },
+      ],
+    };
+
+    const RIBBON_PALETTES = {
+      'sunshine-yellow': {
+        light: '#FEF9C3',
+        mid: '#FDE047',
+        dark: '#EAB308',
+        edge: '#CA8A04',
+        spec: '#FFFFFF',
+      },
+      'lilac-satin': {
+        light: '#EDE5FF',
+        mid: '#B794F6',
+        dark: '#8B5CF6',
+        edge: '#7B5EC4',
+        spec: '#FCFAFF',
+      },
+      'pearl-cream': {
+        light: '#FFFFFF',
+        mid: '#FEF9C3',
+        dark: '#FDE68A',
+        edge: '#D4B96E',
+        spec: '#FFFFFF',
+      },
+    };
+
+    const state = {
+      stemCount: 12,
+      shadePreset: 'lavender-mix',
+      ribbonAccent: 'sunshine-yellow',
+      tagNote: 'For my Bebbu ♥',
+    };
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'bouquet-renderer';
+    canvas.setAttribute('role', 'img');
+    canvasHost.innerHTML = '';
+    canvasHost.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvas.width = LOGICAL_W * dpr;
+      canvas.height = LOGICAL_H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      if (prefersReducedMotion) renderFrame(2500);
+    });
+
+    function clamp01(v) {
+      return v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - clamp01(t), 3);
+    }
+
+    function easeOutBack(t) {
+      const x = clamp01(t);
+      const c1 = 1.70158;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    }
+
+    function updateAriaLabel() {
+      canvas.setAttribute(
+        'aria-label',
+        `Custom bouquet of ${state.stemCount} luminous purple daisies with golden Fibonacci centers and a hanging paper tag reading "${state.tagNote || 'For my Bebbu ♥'}"`
+      );
+    }
+
+    function syncControlButtons() {
+      if (countDisplay) countDisplay.textContent = String(state.stemCount);
+      countBtns.forEach(btn => {
+        const active = Number(btn.getAttribute('data-stem-count')) === state.stemCount;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      shadeBtns.forEach(btn => {
+        const active = btn.getAttribute('data-shade-preset') === state.shadePreset;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      ribbonBtns.forEach(btn => {
+        const active = btn.getAttribute('data-ribbon-accent') === state.ribbonAccent;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      if (tagInput && tagInput.value !== state.tagNote) {
+        tagInput.value = state.tagNote;
+      }
+      updateAriaLabel();
+    }
+
+    // Generate organic phyllotaxis dome geometry (7, 9, 12, or 15 daisies)
+    let layout = null;
+    const pollenMotes = Array.from({ length: 26 }, (_, i) => ({
+      x: 55 + ((i * 73) % 350),
+      y: 45 + ((i * 119) % 280),
+      r: 1.1 + (i % 3) * 0.75,
+      phase: i * 0.7,
+      speed: 0.0014 + (i % 4) * 0.0004,
+      drift: 8 + (i % 5) * 3,
+    }));
+
+    const starSparkles = Array.from({ length: 12 }, (_, i) => ({
+      x: 42 + ((i * 89) % 376),
+      y: 38 + ((i * 97) % 245),
+      size: 4 + (i % 3) * 2.2,
+      phase: i * 1.1,
+    }));
+
+    function buildDomeLayout() {
+      const n = state.stemCount;
+      const goldenAngle = 137.508 * (Math.PI / 180);
+      const cx = 230;
+      const cy = 166;
+      const daisies = [];
+
+      for (let i = 0; i < n; i++) {
+        const rNorm = Math.sqrt((i + 0.35) / n);
+        const theta = i * goldenAngle + 0.4;
+        const rx = rNorm * 132;
+        const ry = rNorm * 82;
+        const x = cx + Math.cos(theta) * rx;
+        const y = cy + Math.sin(theta) * ry - (1 - rNorm) * 14;
+
+        // Outer rim blooms foreshorten & tilt outward naturally
+        const dx = (x - cx) / 135;
+        const dy = (y - cy) / 95;
+        const tiltAngle = Math.atan2(dy, dx);
+        const foreshorten = 1 - rNorm * 0.22;
+        const scale = 1.12 - rNorm * 0.3 + ((i % 3) - 1) * 0.03;
+
+        daisies.push({
+          idx: i,
+          x,
+          y,
+          rNorm,
+          tiltAngle,
+          foreshorten,
+          scale: Math.max(0.78, Math.min(1.14, scale)),
+          petalCount: 16 + (i % 7), // 16..22 slender petals
+          floretCount: 96 + (i % 45), // 96..140 Fibonacci florets
+          dewDrop: i < Math.ceil(n * 0.45) && i % 2 === 0,
+          delay: 0.25 + (1 - rNorm) * 0.35 + i * 0.035,
+          depth: y + (1 - rNorm) * 22,
+        });
+      }
+
+      // Depth-sort back-to-front for natural occlusion & contact shadows
+      daisies.sort((a, b) => a.depth - b.depth);
+
+      // Feathery eucalyptus sprigs around outer perimeter
+      const eucalyptus = [
+        { bx: 215, by: 270, tx: 74, ty: 158, bend: -26, leaves: 6 },
+        { bx: 245, by: 270, tx: 388, ty: 164, bend: 26, leaves: 6 },
+        { bx: 222, by: 268, tx: 112, ty: 88, bend: -18, leaves: 5 },
+        { bx: 238, by: 268, tx: 348, ty: 92, bend: 18, leaves: 5 },
+      ];
+
+      // Serrated botanical leaves tucked around dome edge
+      const leaves = [
+        { x: 108, y: 218, angle: -2.4, len: 56, wid: 22 },
+        { x: 352, y: 222, angle: -0.72, len: 56, wid: 22 },
+        { x: 146, y: 246, angle: -2.1, len: 48, wid: 20 },
+        { x: 314, y: 246, angle: -1.04, len: 48, wid: 20 },
+        { x: 162, y: 92, angle: -2.15, len: 44, wid: 17 },
+        { x: 298, y: 94, angle: -0.98, len: 44, wid: 17 },
+      ];
+
+      // Baby's breath clusters with warm-yellow starlight buds
+      const babysBreath = [
+        { bx: 185, by: 245, cx: 92, cy: 130 },
+        { bx: 275, by: 245, cx: 368, cy: 132 },
+        { bx: 230, by: 225, cx: 230, cy: 66 },
+        { bx: 158, by: 235, cx: 140, cy: 224 },
+        { bx: 302, by: 235, cx: 322, cy: 226 },
+      ];
+
+      layout = { daisies, eucalyptus, leaves, babysBreath };
+    }
+
+    buildDomeLayout();
+
+    // --- Drawing Helpers ---
+    function drawBackgroundAtmosphere(tSec, globalBloom) {
+      // Volumetric soft nebula halo behind bouquet
+      const glow = ctx.createRadialGradient(230, 175, 18, 230, 175, 225);
+      glow.addColorStop(0, `rgba(254, 240, 138, ${0.42 * globalBloom})`);
+      glow.addColorStop(0.45, `rgba(181, 154, 240, ${0.32 * globalBloom})`);
+      glow.addColorStop(1, 'rgba(251, 249, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // Delicate curved light wisps
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 240, 138, ${0.45 * globalBloom})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(64, 210);
+      ctx.bezierCurveTo(115, 75, 210, 42, 315, 68);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(196, 181, 253, ${0.45 * globalBloom})`;
+      ctx.beginPath();
+      ctx.moveTo(395, 200);
+      ctx.bezierCurveTo(355, 85, 255, 58, 145, 82);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBackWrappingPaper(bloom) {
+      const p = easeOutCubic(bloom);
+      ctx.save();
+      ctx.globalAlpha = p;
+
+      // Soft drop shadow behind cone
+      ctx.shadowColor = 'rgba(91, 67, 145, 0.18)';
+      ctx.shadowBlur = 22;
+      ctx.shadowOffsetY = 10;
+
+      // Back pleated frosted vellum fan
+      const sheets = [
+        { pts: [230, 325, 62, 165, 148, 92, 230, 118], c1: '#EDE5FF', c2: '#D8C8FC' },
+        { pts: [230, 325, 398, 165, 312, 92, 230, 118], c1: '#F3EEFF', c2: '#DFD0FF' },
+        { pts: [230, 325, 128, 112, 230, 74, 332, 112], c1: '#FCFAFF', c2: '#EAE0FF' },
+      ];
+
+      sheets.forEach(s => {
+        const g = ctx.createLinearGradient(s.pts[2], s.pts[3], 230, 360);
+        g.addColorStop(0, s.c1);
+        g.addColorStop(1, s.c2);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(s.pts[0], s.pts[1]);
+        ctx.quadraticCurveTo(s.pts[2], s.pts[3], s.pts[4], s.pts[5]);
+        ctx.quadraticCurveTo(s.pts[6], s.pts[7], 230, 330);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(123, 94, 196, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // Lower cone body back
+      const coneG = ctx.createLinearGradient(170, 260, 290, 445);
+      coneG.addColorStop(0, '#E4D8FE');
+      coneG.addColorStop(1, '#CDB9FC');
+      ctx.fillStyle = coneG;
+      ctx.beginPath();
+      ctx.moveTo(154, 278);
+      ctx.lineTo(306, 278);
+      ctx.lineTo(256, 446);
+      ctx.quadraticCurveTo(230, 456, 204, 446);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawSerratedLeaf(leaf, growP, breeze) {
+      if (growP <= 0.02) return;
+      ctx.save();
+      ctx.translate(leaf.x, leaf.y);
+      ctx.rotate(leaf.angle + breeze * 0.6);
+      ctx.scale(growP, growP);
+
+      const L = leaf.len;
+      const W = leaf.wid;
+
+      const grad = ctx.createLinearGradient(0, 0, L, 0);
+      grad.addColorStop(0, '#5F8578');
+      grad.addColorStop(0.55, '#7EA496');
+      grad.addColorStop(1, '#A7C8BA');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      // Serrated upper edge
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const px = t * L;
+        const py = -Math.sin(t * Math.PI) * W * 0.52;
+        ctx.lineTo(px - 2.5, py + 1.5);
+        ctx.lineTo(px, py);
+      }
+      // Serrated lower edge
+      for (let i = steps; i >= 1; i--) {
+        const t = i / steps;
+        const px = t * L;
+        const py = Math.sin(t * Math.PI) * W * 0.52;
+        ctx.lineTo(px, py);
+        ctx.lineTo(px - 2.5, py - 1.5);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Glossy rim highlight
+      ctx.strokeStyle = 'rgba(254, 249, 195, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // Midrib & lateral veins
+      ctx.strokeStyle = 'rgba(246, 242, 255, 0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(2, 0);
+      ctx.lineTo(L * 0.92, 0);
+      for (let v = 1; v <= 4; v++) {
+        const vx = v * (L * 0.19);
+        ctx.moveTo(vx, 0);
+        ctx.lineTo(vx + 7, -W * 0.28);
+        ctx.moveTo(vx, 0);
+        ctx.lineTo(vx + 7, W * 0.28);
+      }
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawEucalyptusSprig(sprig, growP, breeze) {
+      if (growP <= 0.02) return;
+      ctx.save();
+      const bx = sprig.bx;
+      const by = sprig.by;
+      const tx = sprig.tx + breeze * 14;
+      const ty = sprig.ty;
+      const cx = (bx + tx) * 0.5 + sprig.bend;
+      const cy = (by + ty) * 0.5;
+
+      // Stem
+      ctx.strokeStyle = '#89A79D';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      const curTx = bx + (tx - bx) * growP;
+      const curTy = by + (ty - by) * growP;
+      const curCx = bx + (cx - bx) * growP;
+      const curCy = by + (cy - by) * growP;
+      ctx.quadraticCurveTo(curCx, curCy, curTx, curTy);
+      ctx.stroke();
+
+      // Paired rounded eucalyptus leaves
+      for (let i = 1; i <= sprig.leaves; i++) {
+        const t = (i / (sprig.leaves + 0.5)) * growP;
+        const mt = 1 - t;
+        const lx = mt * mt * bx + 2 * mt * t * curCx + t * t * curTx;
+        const ly = mt * mt * by + 2 * mt * t * curCy + t * t * curTy;
+        const r = (10 - i * 0.8) * Math.min(1, growP * 1.2);
+
+        [-1, 1].forEach(side => {
+          ctx.save();
+          ctx.translate(lx + side * (r * 0.85), ly - side * 2);
+          ctx.rotate(side * 0.55);
+          const lg = ctx.createRadialGradient(-2, -2, 1, 0, 0, r);
+          lg.addColorStop(0, '#C7DFD7');
+          lg.addColorStop(1, '#7D9E93');
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r, r * 0.78, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      ctx.restore();
+    }
+
+    function drawBabysBreath(cluster, growP, breeze) {
+      if (growP <= 0.05) return;
+      ctx.save();
+      ctx.globalAlpha = growP;
+      const cx = cluster.cx + breeze * 10;
+      const cy = cluster.cy;
+
+      ctx.strokeStyle = 'rgba(137, 167, 157, 0.75)';
+      ctx.lineWidth = 1.1;
+
+      const twigs = [
+        [-18, -14], [16, -16], [0, -24], [-22, 6], [20, 8], [-8, 12], [10, 14]
+      ];
+      twigs.forEach(([dx, dy], idx) => {
+        const px = cx + dx * growP;
+        const py = cy + dy * growP;
+        ctx.beginPath();
+        ctx.moveTo(cluster.bx, cluster.by);
+        ctx.quadraticCurveTo(cx, cy + 16, px, py);
+        ctx.stroke();
+
+        // Warm-yellow starlight bud
+        const budG = ctx.createRadialGradient(px, py, 0.5, px, py, 5.2);
+        budG.addColorStop(0, idx % 2 === 0 ? '#FEF08A' : '#FFFFFF');
+        budG.addColorStop(0.6, '#FDE047');
+        budG.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = budG;
+        ctx.beginPath();
+        ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(px, py, 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function drawSingleDaisy(d, bloomTimeSec, breeze) {
+      const localP = clamp01((bloomTimeSec - d.delay) / 0.85);
+      if (localP <= 0.01) return;
+
+      const paletteList = SHADE_PRESETS[state.shadePreset] || SHADE_PRESETS['lavender-mix'];
+      const palette = paletteList[d.idx % paletteList.length];
+
+      const petalUnfurl = easeOutBack(localP);
+      const centerPop = easeOutBack(clamp01((localP - 0.35) / 0.65));
+
+      const x = d.x + breeze * (10 + (1 - d.rNorm) * 6);
+      const y = d.y;
+
+      // Stem connecting to waist
+      ctx.save();
+      ctx.strokeStyle = d.rNorm > 0.72 ? '#6E9184' : '#7FA597';
+      ctx.lineWidth = 3.2 * d.scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(230 + (x - 230) * 0.14, 305);
+      ctx.quadraticCurveTo(230 + (x - 230) * 0.52, (305 + y) * 0.54, x, y);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft ambient contact shadow beneath foreground blooms
+      ctx.save();
+      ctx.fillStyle = `rgba(61, 43, 99, ${0.14 * (1 - d.rNorm * 0.4) * localP})`;
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 36 * d.scale, 28 * d.scale * d.foreshorten, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Bioluminescent golden aura radiating from flower heart
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 44 * d.scale);
+      aura.addColorStop(0, `rgba(253, 224, 71, ${0.38 * centerPop})`);
+      aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 44 * d.scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Apply foreshortening tilt for natural dome curvature
+      ctx.rotate(d.tiltAngle);
+      ctx.scale(d.scale, d.scale * d.foreshorten);
+      ctx.rotate(-d.tiltAngle);
+
+      // Draw 2 staggered tiers of slender, cupped, tapered ligulate petals
+      const tiers = [
+        { count: d.petalCount, offsetAngle: 0, len: 33, wid: 5.1, alpha: 0.9, curl: 0.94 },
+        { count: d.petalCount, offsetAngle: Math.PI / d.petalCount, len: 29, wid: 4.5, alpha: 0.98, curl: 1.0 },
+      ];
+
+      tiers.forEach((tier, tIdx) => {
+        const tierProgress = clamp01((localP - tIdx * 0.12) / 0.85);
+        const tierScale = easeOutBack(tierProgress);
+        if (tierScale <= 0.02) return;
+
+        for (let p = 0; p < tier.count; p++) {
+          const angle = (p / tier.count) * Math.PI * 2 + tier.offsetAngle + d.idx * 0.25;
+          const pLen = tier.len * tierScale * tier.curl;
+          const pWid = tier.wid * (0.55 + 0.45 * tierScale);
+
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.globalAlpha = tier.alpha * Math.min(1, tierProgress * 1.4);
+
+          const pGrad = ctx.createLinearGradient(5, 0, pLen + 6, 0);
+          pGrad.addColorStop(0, palette.throat);
+          pGrad.addColorStop(0.55, palette.mid);
+          pGrad.addColorStop(0.92, palette.tip);
+          pGrad.addColorStop(1, palette.rim);
+
+          // Slender cupped tapered ligulate petal with subtly ruffled tip
+          ctx.fillStyle = pGrad;
+          ctx.beginPath();
+          ctx.moveTo(6, -1.3);
+          ctx.bezierCurveTo(pLen * 0.35, -pWid, pLen * 0.82, -pWid * 0.72, pLen + 5, -1.2);
+          ctx.quadraticCurveTo(pLen + 7, 0, pLen + 5, 1.2);
+          ctx.bezierCurveTo(pLen * 0.82, pWid * 0.72, pLen * 0.35, pWid, 6, 1.3);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle golden subsurface edge backlight + delicate outline
+          ctx.strokeStyle = tIdx === 0 ? 'rgba(253, 224, 71, 0.28)' : 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 0.65;
+          ctx.stroke();
+
+          // Delicate longitudinal micro-veins
+          ctx.strokeStyle = 'rgba(123, 94, 196, 0.16)';
+          ctx.lineWidth = 0.45;
+          ctx.beginPath();
+          ctx.moveTo(8, -0.7);
+          ctx.lineTo(pLen * 0.84, -pWid * 0.24);
+          ctx.moveTo(8, 0.7);
+          ctx.lineTo(pLen * 0.84, pWid * 0.24);
+          ctx.stroke();
+
+          ctx.restore();
+        }
+      });
+
+      // Tiny specular dew droplet on select foreground petals
+      if (d.dewDrop && localP > 0.75) {
+        ctx.save();
+        ctx.translate(19, -11);
+        ctx.fillStyle = 'rgba(61, 43, 99, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0.8, 1.2, 2.7, 2.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const dewG = ctx.createRadialGradient(-0.7, -0.7, 0.3, 0, 0, 2.6);
+        dewG.addColorStop(0, '#FFFFFF');
+        dewG.addColorStop(0.55, 'rgba(245, 240, 255, 0.85)');
+        dewG.addColorStop(1, 'rgba(167, 139, 250, 0.55)');
+        ctx.fillStyle = dewG;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Fibonacci golden-angle spiral (137.5°) disc center (90–140 florets)
+      if (centerPop > 0.02) {
+        ctx.save();
+        ctx.scale(centerPop, centerPop);
+
+        // Warm recessed base
+        const baseR = 11.8;
+        const cBase = ctx.createRadialGradient(-2, -2, 1, 0, 0, baseR);
+        cBase.addColorStop(0, '#FEF08A');
+        cBase.addColorStop(0.65, '#FDE047');
+        cBase.addColorStop(1, '#D97706');
+        ctx.fillStyle = cBase;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const phi = 137.508 * (Math.PI / 180);
+        for (let k = 0; k < d.floretCount; k++) {
+          const frac = k / d.floretCount;
+          const r = Math.sqrt(frac) * (baseR - 0.8);
+          const a = k * phi;
+          const fx = Math.cos(a) * r;
+          const fy = Math.sin(a) * r;
+          const fr = 0.78 + frac * 0.45;
+          ctx.fillStyle = frac < 0.35 ? '#FEF08A' : frac < 0.78 ? '#FDE047' : '#D97706';
+          ctx.beginPath();
+          ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawFrontWrappingAndRibbon(bloom, tSec) {
+      const p = easeOutCubic(bloom);
+      const ribbon = RIBBON_PALETTES[state.ribbonAccent] || RIBBON_PALETTES['sunshine-yellow'];
+
+      ctx.save();
+      ctx.globalAlpha = p;
+
+      // Iridescent front folded frosted vellum wrap with soft drop shadow
+      ctx.save();
+      ctx.shadowColor = 'rgba(91, 67, 145, 0.2)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+
+      // Left organza drape
+      const leftG = ctx.createLinearGradient(96, 232, 235, 390);
+      leftG.addColorStop(0, 'rgba(252, 250, 255, 0.94)');
+      leftG.addColorStop(0.55, 'rgba(237, 229, 255, 0.92)');
+      leftG.addColorStop(1, 'rgba(216, 200, 254, 0.95)');
+      ctx.fillStyle = leftG;
+      ctx.beginPath();
+      ctx.moveTo(92, 232);
+      ctx.quadraticCurveTo(164, 276, 238, 308);
+      ctx.lineTo(256, 444);
+      ctx.quadraticCurveTo(212, 452, 184, 428);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right organza drape
+      const rightG = ctx.createLinearGradient(368, 232, 225, 390);
+      rightG.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
+      rightG.addColorStop(0.45, 'rgba(252, 250, 255, 0.92)');
+      rightG.addColorStop(1, 'rgba(225, 211, 254, 0.95)');
+      ctx.fillStyle = rightG;
+      ctx.beginPath();
+      ctx.moveTo(368, 232);
+      ctx.quadraticCurveTo(296, 276, 222, 308);
+      ctx.lineTo(206, 444);
+      ctx.quadraticCurveTo(248, 452, 276, 428);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp fold creases & delicate gold-foil inner border
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(95, 235);
+      ctx.quadraticCurveTo(164, 278, 230, 305);
+      ctx.quadraticCurveTo(296, 278, 365, 235);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(123, 94, 196, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(156, 278);
+      ctx.lineTo(214, 434);
+      ctx.moveTo(304, 278);
+      ctx.lineTo(246, 434);
+      ctx.stroke();
+
+      // --- Sculpted 3D Satin Ribbon Bow at Waist (230, 314) ---
+      ctx.save();
+      ctx.shadowColor = 'rgba(91, 67, 145, 0.22)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+
+      // Waist band
+      const bandG = ctx.createLinearGradient(184, 306, 276, 322);
+      bandG.addColorStop(0, ribbon.dark);
+      bandG.addColorStop(0.5, ribbon.light);
+      bandG.addColorStop(1, ribbon.dark);
+      ctx.fillStyle = bandG;
+      ctx.beginPath();
+      ctx.roundRect(184, 307, 92, 13, 6);
+      ctx.fill();
+
+      // Trailing swallowtail ribbons
+      [-1, 1].forEach(side => {
+        ctx.fillStyle = ribbon.mid;
+        ctx.beginPath();
+        ctx.moveTo(230 + side * 6, 318);
+        ctx.quadraticCurveTo(230 + side * 24, 362, 230 + side * 34, 396);
+        ctx.lineTo(230 + side * 23, 386);
+        ctx.lineTo(230 + side * 14, 398);
+        ctx.quadraticCurveTo(230 + side * 10, 358, 230, 318);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = ribbon.edge;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      });
+
+      // Curved 3D loops
+      [-1, 1].forEach(side => {
+        const loopG = ctx.createRadialGradient(
+          230 + side * 24,
+          304,
+          3,
+          230 + side * 24,
+          310,
+          32
+        );
+        loopG.addColorStop(0, ribbon.spec);
+        loopG.addColorStop(0.35, ribbon.light);
+        loopG.addColorStop(0.8, ribbon.mid);
+        loopG.addColorStop(1, ribbon.dark);
+        ctx.fillStyle = loopG;
+
+        ctx.beginPath();
+        ctx.moveTo(230, 313);
+        ctx.bezierCurveTo(
+          230 + side * 44,
+          280,
+          230 + side * 56,
+          326,
+          230,
+          319
+        );
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = ribbon.edge;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      });
+
+      // Central knot with subtle specular highlight
+      const knotG = ctx.createRadialGradient(228, 310, 1, 230, 314, 11);
+      knotG.addColorStop(0, ribbon.spec);
+      knotG.addColorStop(0.5, ribbon.mid);
+      knotG.addColorStop(1, ribbon.dark);
+      ctx.fillStyle = knotG;
+      ctx.beginPath();
+      ctx.ellipse(230, 314, 10, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ribbon.edge;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      ctx.restore();
+
+      // --- Hanging Deckle-Edge Paper Tag swinging gently on gold twine ---
+      const swing = prefersReducedMotion ? -0.08 : Math.sin(tSec * 1.45) * 0.055 - 0.07;
+      ctx.save();
+      ctx.translate(234, 320);
+      ctx.rotate(swing);
+
+      // Gold twine cord
+      ctx.strokeStyle = '#CA8A04';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(10, 16, 16, 30);
+      ctx.stroke();
+
+      // Deckle-edge paper tag
+      ctx.save();
+      ctx.translate(16, 30);
+      ctx.shadowColor = 'rgba(91, 67, 145, 0.18)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+
+      ctx.fillStyle = '#FCFAFF';
+      ctx.strokeStyle = 'rgba(123, 94, 196, 0.36)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.roundRect(-58, 0, 128, 36, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Gold eyelet
+      ctx.fillStyle = '#FDE047';
+      ctx.strokeStyle = '#CA8A04';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 7, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tag Note text
+      ctx.fillStyle = '#2E1D57';
+      ctx.font = 'italic 600 14px "Cormorant Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.tagNote || 'For my Bebbu ♥', 6, 22, 114);
+      ctx.restore();
+
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawStarlightAndPollen(tSec, bloom) {
+      if (bloom <= 0.1) return;
+      ctx.save();
+
+      // Drifting golden pollen motes
+      pollenMotes.forEach(m => {
+        const yOff = prefersReducedMotion ? 0 : Math.sin(tSec * 1.1 + m.phase) * m.drift;
+        const xOff = prefersReducedMotion ? 0 : Math.cos(tSec * 0.8 + m.phase) * (m.drift * 0.6);
+        const alpha = (0.45 + 0.35 * Math.sin(tSec * 2 + m.phase)) * bloom;
+        ctx.fillStyle = `rgba(253, 224, 71, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(m.x + xOff, m.y + yOff, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Twinkling 4-point starlight sparkles
+      starSparkles.forEach(s => {
+        const tw = prefersReducedMotion ? 0.85 : 0.4 + 0.55 * Math.sin(tSec * 2.4 + s.phase);
+        const alpha = Math.max(0.15, tw) * bloom;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
+        ctx.shadowColor = 'rgba(253, 224, 71, 0.8)';
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? s.size : s.size * 0.25;
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    function renderFrame(elapsedMs) {
+      ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+      if (!layout) return;
+
+      const tSec = elapsedMs / 1000;
+      const globalBloom = clamp01(tSec / 0.6);
+      const foliageBloom = easeOutCubic(clamp01(tSec / 0.75));
+      const breeze = prefersReducedMotion ? 0 : Math.sin(tSec * 1.15) * 0.25 * clamp01((tSec - 1.1) / 0.6);
+
+      drawBackgroundAtmosphere(tSec, globalBloom);
+      drawBackWrappingPaper(globalBloom);
+
+      // Foliage & eucalyptus behind/between blooms
+      layout.eucalyptus.forEach(sp => drawEucalyptusSprig(sp, foliageBloom, breeze));
+      layout.leaves.forEach(lf => drawSerratedLeaf(lf, foliageBloom, breeze));
+      layout.babysBreath.forEach(bb => drawBabysBreath(bb, clamp01((tSec - 0.3) / 0.7), breeze));
+
+      // Daisies depth-sorted back-to-front
+      layout.daisies.forEach(d => drawSingleDaisy(d, tSec, breeze));
+
+      drawFrontWrappingAndRibbon(globalBloom, tSec);
+      drawStarlightAndPollen(tSec, clamp01((tSec - 0.5) / 0.8));
+    }
+
+    let animRaf = null;
+    let bloomStartTs = null;
+    let hasBeenVisible = false;
+
+    function startBloomAnimation() {
+      if (animRaf) cancelAnimationFrame(animRaf);
+      if (prefersReducedMotion) {
+        renderFrame(3000);
+        return;
+      }
+      bloomStartTs = performance.now();
+      const loop = (now) => {
+        const elapsed = now - bloomStartTs;
+        renderFrame(elapsed);
+        animRaf = requestAnimationFrame(loop);
+      };
+      animRaf = requestAnimationFrame(loop);
+    }
+
+    function resetAnimation() {
+      if (animRaf) {
+        cancelAnimationFrame(animRaf);
+        animRaf = null;
+      }
+      if (!prefersReducedMotion) {
+        renderFrame(0);
+      }
+    }
+
+    // Load saved settings from FastAPI (fallback to localStorage)
+    syncControlButtons();
+    if (prefersReducedMotion) {
+      renderFrame(3000);
+    } else {
+      renderFrame(2600); // Immediately visible even before scroll observer triggers
+    }
+
+    fetch('/api/bouquet')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (data && data.stem_count) {
+          state.stemCount = Number(data.stem_count) || 12;
+          state.shadePreset = data.shade_preset || 'lavender-mix';
+          state.ribbonAccent = data.ribbon_accent || 'sunshine-yellow';
+          state.tagNote = data.tag_note || 'For my Bebbu ♥';
+          buildDomeLayout();
+          syncControlButtons();
+          if (hasBeenVisible) startBloomAnimation();
+          else renderFrame(2600);
+        }
+      })
+      .catch(() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+          if (saved && saved.stemCount) {
+            Object.assign(state, saved);
+            buildDomeLayout();
+            syncControlButtons();
+            renderFrame(2600);
+          }
+        } catch {
+          // ignore
+        }
+      });
+
+    // IntersectionObserver triggers bloom when entering from above or below; resets when completely out of view
+    if ('IntersectionObserver' in window) {
+      let bouquetWasVisible = false;
+      const bouquetObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.15) {
+            if (!bouquetWasVisible) {
+              bouquetWasVisible = true;
+              hasBeenVisible = true;
+              startBloomAnimation();
+            }
+          } else if (!entry.isIntersecting || entry.intersectionRatio === 0) {
+            if (bouquetWasVisible) {
+              bouquetWasVisible = false;
+              resetAnimation();
+            }
+          }
+        });
+      }, { threshold: [0, 0.15] });
+
+      bouquetObserver.observe(section);
+    }
+
+    // Customizer interactions
+    countBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.stemCount = Number(btn.getAttribute('data-stem-count')) || 12;
+        buildDomeLayout();
+        syncControlButtons();
+        startBloomAnimation();
+      });
+    });
+
+    shadeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.shadePreset = btn.getAttribute('data-shade-preset') || 'lavender-mix';
+        syncControlButtons();
+        startBloomAnimation();
+      });
+    });
+
+    ribbonBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.ribbonAccent = btn.getAttribute('data-ribbon-accent') || 'sunshine-yellow';
+        syncControlButtons();
+        if (!animRaf) renderFrame(2600);
+      });
+    });
+
+    if (tagInput) {
+      tagInput.addEventListener('input', () => {
+        state.tagNote = tagInput.value.slice(0, 36) || 'For my Bebbu ♥';
+        updateAriaLabel();
+        if (!animRaf) renderFrame(2600);
+      });
+    }
+
+    if (replayBtn) {
+      replayBtn.addEventListener('click', () => {
+        buildDomeLayout();
+        startBloomAnimation();
+      });
+    }
+
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // ignore
+        }
+        if (statusMsg) statusMsg.textContent = 'Saving bouquet...';
+        try {
+          const token = window.__BEBBU_ID_TOKEN__ || '';
+          const headers = { 'Content-Type': 'application/json' };
+          if (token) headers['Authorization'] = `Bearer ${token}`;
+
+          const res = await fetch('/api/bouquet', {
+            method: 'PATCH',
+            headers,
+            body: JSON.stringify({
+              stem_count: state.stemCount,
+              shade_preset: state.shadePreset,
+              ribbon_accent: state.ribbonAccent,
+              tag_note: state.tagNote,
+            }),
+          });
+          if (res.ok) {
+            if (statusMsg) statusMsg.textContent = 'Saved bouquet to cloud! 💜';
+          } else if (res.status === 401 || res.status === 403) {
+            if (statusMsg) statusMsg.textContent = 'Saved locally (sign in via Firebase Auth to sync to cloud).';
+          } else {
+            if (statusMsg) statusMsg.textContent = 'Saved locally on this device.';
+          }
+        } catch {
+          if (statusMsg) statusMsg.textContent = 'Saved locally on this device.';
+        }
+      });
+    }
+  }
+
+  initBouquetSection();
 
 });

@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Happy 33rd monthsarry bebbu!</title>
   <meta name="description" content="A romantic single-page journey celebrating Happy 33rd monthsarry bebbu!">
 
@@ -16,6 +16,7 @@
 </head>
 
 <body>
+  <a href="#main-content" class="skip-to-content">Skip to content</a>
 
   <!-- Floating Rose Petals / Hearts Canvas -->
   <canvas id="particles-canvas"></canvas>
@@ -27,31 +28,54 @@
         Happy 33rd <span>Monthsarry Bebbu!</span>
       </a>
 
-      <nav>
+      <nav aria-label="Primary">
         <ul class="nav-links">
           <li><a href="#hero" class="nav-link active">Home</a></li>
           <li><a href="#memories" class="nav-link">Our Memories</a></li>
           <li><a href="#reasons" class="nav-link">Why I Love You</a></li>
+          <li><a href="#bouquet" class="nav-link">Our Bouquet</a></li>
           <li><a href="#letter" class="nav-link">Love Letter</a></li>
+          <li><a href="#open-when" class="nav-link">Open When...</a></li>
         </ul>
       </nav>
 
-      <!-- Music Player Controls -->
-      <button class="music-toggle-btn" id="music-btn" title="Play 'Perfect' by Ed Sheeran">
-        <div class="sound-wave" id="sound-wave">
-          <span></span>
-          <span></span>
-          <span></span>
-        </div>
-        <span id="music-btn-text">Play "Perfect"</span>
-      </button>
-      <audio id="bg-music" src="assets/perfect.mp3" loop preload="auto"></audio>
+      <div class="nav-actions">
+        <!-- Music Player Controls -->
+        <button type="button" class="music-toggle-btn" id="music-btn" aria-pressed="false" title="Play 'Perfect' by Ed Sheeran">
+          <div class="sound-wave" id="sound-wave">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <span id="music-btn-text">Play "Perfect"</span>
+        </button>
+
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <audio id="bg-music" src="./assets/perfect.mp3" loop preload="auto"></audio>
     </div>
+
+    <nav id="mobile-nav-drawer" class="mobile-nav-drawer hidden" aria-label="Mobile Primary">
+      <a href="#hero" class="mobile-nav-link">Home</a>
+      <a href="#memories" class="mobile-nav-link">Our Memories</a>
+      <a href="#reasons" class="mobile-nav-link">Why I Love You</a>
+      <a href="#bouquet" class="mobile-nav-link">Our Bouquet</a>
+      <a href="#letter" class="mobile-nav-link">Love Letter</a>
+      <a href="#open-when" class="mobile-nav-link">Open When...</a>
+    </nav>
   </header>
+
+  <main id="main-content">
 
   <!-- Hero Section -->
   <section class="hero" id="hero">
-    <div class="hero-badge reveal" id="hero-badge">
+    <div class="hero-badge hero-enter" id="hero-badge">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
         <path
           d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
@@ -59,11 +83,11 @@
       <span id="hero-badge-text">33 Months of Endless Love</span>
     </div>
 
-    <h1 class="hero-title reveal delay-1" id="hero-title">
+    <h1 class="hero-title hero-enter" id="hero-title">
       Happy 33rd <span class="gradient-text">monthsarry bebbu!</span>
     </h1>
 
-    <p class="hero-subtitle reveal delay-2">
+    <p class="hero-subtitle hero-enter">
       A journey of shared laughter, quiet mornings, unforgettable adventures, and a love that grows stronger with every
       passing day.
     </p>
@@ -71,17 +95,17 @@
     <!-- ========================================================================= -->
     <!-- PHOTO SLIDESHOW: Hero Portrait Frame (Auto-crossfade & click to advance) -->
     <!-- ========================================================================= -->
-    <div class="hero-portrait-wrapper reveal delay-3">
+    <div class="hero-portrait-wrapper hero-enter">
       <div class="hero-portrait-frame" id="hero-slideshow-frame" role="button" tabindex="0" title="Click to view next photo" aria-label="Couple photo slideshow. Click to view next photo.">
         <div class="hero-slideshow-container" id="hero-slideshow-container">
-          <img src="assets/anniversary_selfie.jpg" alt="Hero Portrait Slideshow Photo"
+          <img src="./assets/anniversary_selfie.jpg" alt="Hero Portrait Slideshow Photo"
             class="hero-portrait-img hero-slide active" id="hero-img">
         </div>
       </div>
     </div>
 
     <!-- Live Anniversary Counter Widget -->
-    <div class="hero-timer-container reveal delay-4" id="timer-container">
+    <div class="hero-timer-container hero-enter" id="timer-container">
       <div class="timer-box">
         <span class="timer-value" id="days-count">1095</span>
         <span class="timer-label">Days</span>
@@ -101,7 +125,7 @@
     </div>
 
     <!-- Smooth Scroll Down Indicator -->
-    <a href="#memories" class="scroll-indicator reveal delay-4">
+    <a href="#memories" class="scroll-indicator hero-enter">
       <span>Explore Our Journey</span>
       <div class="mouse-icon">
         <div class="wheel"></div>
@@ -112,7 +136,7 @@
   <!-- Our Memories Section (Interactive Calendar & Gallery) -->
   <section class="section" id="memories">
     <div class="section-header reveal">
-      <span class="section-subtitle">33 Months of Memories Captured in Time</span>
+      <span class="section-subtitle" id="memories-subtitle">Memories Captured in Time</span>
       <h2 class="section-title">Our Memory Calendar & Gallery</h2>
       <div class="title-divider">
         <div class="line"></div>
@@ -120,7 +144,7 @@
         <div class="line"></div>
       </div>
 
-      <!-- View Switcher (Calendar View vs Grid View) -->
+      <!-- View Switcher (Calendar View vs Grid View + Add Photo) -->
       <div class="gallery-view-switcher">
         <button class="view-switch-btn active" id="btn-calendar-view" data-view="calendar">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -140,16 +164,14 @@
           </svg>
           Photo Grid View
         </button>
+        <button type="button" class="view-switch-btn add-photo-header-btn" id="btn-add-photo">
+          + Add Photo
+        </button>
       </div>
     </div>
 
-    <!-- Year Filter Tabs -->
-    <div class="gallery-filters reveal delay-1">
-      <button class="filter-btn active" data-filter="all">All 33 Months</button>
-      <button class="filter-btn" data-filter="year1">Year 1 • Months 1 - 12 (2023 - 2024)</button>
-      <button class="filter-btn" data-filter="year2">Year 2 • Months 13 - 24 (2024 - 2025)</button>
-      <button class="filter-btn" data-filter="year3">Year 3 • Months 25 - 33 (2025 - 2026)</button>
-    </div>
+    <!-- Year Filter Tabs (dynamically populated by JavaScript) -->
+    <div class="gallery-filters reveal delay-1" id="gallery-filters"></div>
 
     <!-- Interactive Calendar Container -->
     <div class="calendar-grid-wrapper reveal delay-2" id="calendar-view-container">
@@ -215,6 +237,72 @@
         <h3 class="reason-title">Our Shared Future</h3>
         <p class="reason-text">Every plan, dream, and adventure ahead looks brighter because I get to build it with you.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Purplish Daisy Bouquet Section -->
+  <section class="section" id="bouquet" aria-labelledby="bouquet-title">
+    <div class="section-header reveal">
+      <span class="section-subtitle">Freshly Picked Just For You</span>
+      <h2 class="section-title" id="bouquet-title">A Custom Bouquet For Bebbu</h2>
+      <div class="title-divider">
+        <div class="line"></div>
+        <span class="heart">♥</span>
+        <div class="line"></div>
+      </div>
+    </div>
+
+    <div class="bouquet-card reveal">
+      <div class="bouquet-stage">
+        <div class="bouquet-canvas" id="bouquet-canvas">
+          <!-- Procedural SVG bouquet rendered by JavaScript -->
+        </div>
+      </div>
+
+      <div class="bouquet-controls" aria-label="Customize Bouquet">
+        <div class="bouquet-control-group">
+          <span class="bouquet-control-label">Daisies (<span id="bouquet-count-display" class="tabular-nums">12</span>)</span>
+          <div class="bouquet-btn-row" role="group" aria-label="Select daisy count">
+            <button type="button" class="bouquet-option-btn tabular-nums" data-stem-count="7" aria-pressed="false">7</button>
+            <button type="button" class="bouquet-option-btn tabular-nums" data-stem-count="9" aria-pressed="false">9</button>
+            <button type="button" class="bouquet-option-btn tabular-nums active" data-stem-count="12" aria-pressed="true">12</button>
+            <button type="button" class="bouquet-option-btn tabular-nums" data-stem-count="15" aria-pressed="false">15</button>
+          </div>
+        </div>
+
+        <div class="bouquet-control-group">
+          <span class="bouquet-control-label">Lavender Shade</span>
+          <div class="bouquet-btn-row" role="group" aria-label="Select lavender shade preset">
+            <button type="button" class="bouquet-option-btn" data-shade-preset="soft-lilac" aria-pressed="false">Soft Lilac</button>
+            <button type="button" class="bouquet-option-btn" data-shade-preset="pastel-orchid" aria-pressed="false">Pastel Orchid</button>
+            <button type="button" class="bouquet-option-btn active" data-shade-preset="lavender-mix" aria-pressed="true">Lavender Mix</button>
+          </div>
+        </div>
+
+        <div class="bouquet-control-group">
+          <span class="bouquet-control-label">Ribbon Accent</span>
+          <div class="bouquet-btn-row" role="group" aria-label="Select ribbon accent">
+            <button type="button" class="bouquet-option-btn active" data-ribbon-accent="sunshine-yellow" aria-pressed="true">Sunshine Yellow</button>
+            <button type="button" class="bouquet-option-btn" data-ribbon-accent="lilac-satin" aria-pressed="false">Lilac Satin</button>
+            <button type="button" class="bouquet-option-btn" data-ribbon-accent="pearl-cream" aria-pressed="false">Pearl Cream</button>
+          </div>
+        </div>
+
+        <div class="bouquet-control-group">
+          <label class="bouquet-control-label" for="bouquet-tag-input">Hanging Paper Tag Note</label>
+          <input type="text" id="bouquet-tag-input" class="bouquet-tag-input" maxlength="36" value="For my Bebbu ♥" placeholder="Write a short tag note...">
+        </div>
+
+        <div class="bouquet-actions-row">
+          <button type="button" id="bouquet-replay-btn" class="bouquet-action-btn bouquet-replay-btn">
+            ✨ Replay Bloom
+          </button>
+          <button type="button" id="bouquet-save-btn" class="bouquet-action-btn bouquet-save-btn">
+            💜 Save Bouquet
+          </button>
+        </div>
+        <p id="bouquet-status-msg" class="bouquet-status-msg" aria-live="polite"></p>
       </div>
     </div>
   </section>
@@ -287,22 +375,270 @@
     </div>
   </section>
 
+  <!-- "Our Story in Numbers" & "Open When..." Section -->
+  <section class="section" id="open-when">
+    <!-- Our Story in Numbers: Live Milestone Counter Strip -->
+    <div class="section-header reveal">
+      <span class="section-subtitle">A Few of Our Milestones</span>
+      <h2 class="section-title">Our Story in Numbers</h2>
+      <div class="title-divider">
+        <div class="line"></div>
+        <span class="heart">♥</span>
+        <div class="line"></div>
+      </div>
+    </div>
+
+    <!-- 4-Column Metric Strip -->
+    <div class="milestones-grid reveal delay-1">
+      <div class="milestone-card">
+        <div class="milestone-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        </div>
+        <div class="milestone-value" id="milestone-days">1,133</div>
+        <div class="milestone-label">Days Together</div>
+        <p class="milestone-caption">Every single sunrise by your side</p>
+      </div>
+
+      <div class="milestone-card">
+        <div class="milestone-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <div class="milestone-value" id="milestone-months">33</div>
+        <div class="milestone-label">Months Celebrated</div>
+        <p class="milestone-caption">Milestones woven with endless love</p>
+      </div>
+
+      <div class="milestone-card">
+        <div class="milestone-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </div>
+        <div class="milestone-value">500+</div>
+        <div class="milestone-label">Midnight Calls & Laughs</div>
+        <p class="milestone-caption">Late-night talks and inside jokes</p>
+      </div>
+
+      <div class="milestone-card milestone-highlight">
+        <div class="milestone-icon-wrapper">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <div class="milestone-value">1</div>
+        <div class="milestone-label">Forever Favorite Person</div>
+        <p class="milestone-caption">My only one, always and forever</p>
+      </div>
+    </div>
+
+    <!-- Interactive "Open When..." Digital Notes -->
+    <div class="section-header reveal delay-2" style="margin-top: 5rem;">
+      <span class="section-subtitle">Gentle Reminders For Every Mood</span>
+      <h2 class="section-title">Open When You Need Me Most</h2>
+      <div class="title-divider">
+        <div class="line"></div>
+        <span class="heart">♥</span>
+        <div class="line"></div>
+      </div>
+    </div>
+
+    <div class="openwhen-grid reveal delay-3">
+      <!-- Note 1: Miss Me -->
+      <article class="openwhen-card" data-note-id="miss-me" tabindex="0" role="button"
+        aria-label="Open note: When you miss me">
+        <div class="envelope-top-accent"></div>
+        <div class="envelope-seal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <span class="openwhen-tag">Always With You</span>
+        <h3 class="openwhen-card-title">Open when you miss me</h3>
+        <p class="openwhen-card-desc">When distance feels heavy and you need a warm embrace across the miles.</p>
+        <div class="openwhen-card-action">
+          <span>Read letter</span>
+          <span class="arrow">→</span>
+        </div>
+      </article>
+
+      <!-- Note 2: Exhausting Day -->
+      <article class="openwhen-card" data-note-id="exhausting-day" tabindex="0" role="button"
+        aria-label="Open note: When you had an exhausting day">
+        <div class="envelope-top-accent"></div>
+        <div class="envelope-seal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <span class="openwhen-tag">Safe Haven</span>
+        <h3 class="openwhen-card-title">Open when you had an exhausting day</h3>
+        <p class="openwhen-card-desc">Put down all your heavy thoughts, take a deep breath, and let me comfort you.</p>
+        <div class="openwhen-card-action">
+          <span>Read letter</span>
+          <span class="arrow">→</span>
+        </div>
+      </article>
+
+      <!-- Note 3: Can't Sleep -->
+      <article class="openwhen-card" data-note-id="cant-sleep" tabindex="0" role="button"
+        aria-label="Open note: When you can't sleep">
+        <div class="envelope-top-accent"></div>
+        <div class="envelope-seal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <span class="openwhen-tag">Sweet Dreams</span>
+        <h3 class="openwhen-card-title">Open when you can't sleep</h3>
+        <p class="openwhen-card-desc">For late nights when the world is quiet and your thoughts are keeping you awake.</p>
+        <div class="openwhen-card-action">
+          <span>Read letter</span>
+          <span class="arrow">→</span>
+        </div>
+      </article>
+
+      <!-- Note 4: How Loved You Are -->
+      <article class="openwhen-card" data-note-id="know-how-loved" tabindex="0" role="button"
+        aria-label="Open note: When you need to know how loved you are">
+        <div class="envelope-top-accent"></div>
+        <div class="envelope-seal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <span class="openwhen-tag">Forever Loved</span>
+        <h3 class="openwhen-card-title">Open when you need to know how loved you are</h3>
+        <p class="openwhen-card-desc">A reminder of all the million reasons why you are the most precious person to me.</p>
+        <div class="openwhen-card-action">
+          <span>Read letter</span>
+          <span class="arrow">→</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- "Open When..." Digital Notes Modal -->
+  <div class="openwhen-modal" id="openwhen-modal" aria-hidden="true" role="dialog" aria-labelledby="openwhen-modal-title">
+    <div class="openwhen-modal-backdrop" id="openwhen-backdrop"></div>
+    <div class="openwhen-modal-content">
+      <button class="openwhen-modal-close" id="openwhen-modal-close" aria-label="Close Note" title="Close (ESC)">✕</button>
+
+      <div class="openwhen-modal-header">
+        <div class="openwhen-stamp-badge" id="openwhen-modal-tag">Always With You</div>
+        <h3 class="openwhen-modal-title" id="openwhen-modal-title">Open when you miss me</h3>
+        <p class="openwhen-modal-subtitle" id="openwhen-modal-subtitle">A gentle reminder that distance means nothing</p>
+      </div>
+
+      <div class="openwhen-modal-body">
+        <div class="openwhen-photo-container" id="openwhen-photo-container">
+          <img src="" alt="Memory Photo" class="openwhen-modal-img" id="openwhen-modal-img">
+          <span class="openwhen-photo-caption" id="openwhen-modal-caption"></span>
+        </div>
+
+        <div class="openwhen-letter-text" id="openwhen-modal-text">
+          <!-- Paragraphs rendered by JavaScript -->
+        </div>
+
+        <div class="openwhen-modal-footer">
+          <div class="openwhen-seal-icon">♥</div>
+          <span class="openwhen-footer-signoff">Forever with you, with all my love.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Interactive Calendar Photo Album Modal -->
-  <div class="calendar-modal" id="calendar-album-modal" aria-hidden="true" role="dialog">
+  <div class="calendar-modal" id="calendar-album-modal" aria-hidden="true" role="dialog" aria-labelledby="album-title">
     <div class="calendar-modal-content">
       <div class="calendar-modal-header">
         <div class="calendar-modal-title-group">
           <span class="calendar-modal-badge" id="album-badge">Year 1 • October 2023</span>
           <h3 class="calendar-modal-title" id="album-title">Memories from October 2023</h3>
         </div>
-        <button class="calendar-modal-close" id="calendar-modal-close" title="Close Modal">✕</button>
+        <div class="calendar-modal-header-actions">
+          <button type="button" class="album-action-btn hidden" id="album-show-month-btn">Show whole month</button>
+          <button type="button" class="album-action-btn album-add-date-btn" id="album-add-photo-btn">+ Add Photo to This Date</button>
+          <button type="button" class="calendar-modal-close" id="calendar-modal-close" title="Close Modal" aria-label="Close Album">✕</button>
+        </div>
       </div>
 
       <div class="calendar-modal-body">
         <p class="calendar-modal-subtitle" id="album-subtitle">Click on any photo to open full resolution preview.</p>
+        <div id="album-voice-notes" class="album-voice-notes"></div>
         <div class="album-photos-grid" id="album-photos-grid">
           <!-- Album photos rendered dynamically -->
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Memory Modal -->
+  <div class="calendar-modal" id="add-memory-modal" aria-hidden="true" role="dialog" aria-labelledby="add-memory-modal-title">
+    <div class="calendar-modal-content add-memory-modal-content">
+      <div class="calendar-modal-header">
+        <div class="calendar-modal-title-group">
+          <span class="calendar-modal-badge">Capture a Moment</span>
+          <h3 class="calendar-modal-title" id="add-memory-modal-title">Add Memory Photo</h3>
+        </div>
+        <button type="button" class="calendar-modal-close" id="add-memory-close" title="Close Modal" aria-label="Close Add Memory Modal">✕</button>
+      </div>
+
+      <div class="calendar-modal-body">
+        <form id="add-memory-form" class="add-memory-form">
+          <div class="add-memory-field">
+            <label for="add-memory-files">Select Photos (JPEG, PNG, WebP) *</label>
+            <input type="file" id="add-memory-files" accept="image/jpeg,image/png,image/webp" multiple required>
+            <div id="add-memory-preview" class="add-memory-preview"></div>
+          </div>
+
+          <div class="add-memory-row">
+            <div class="add-memory-field">
+              <label for="add-memory-date">Date *</label>
+              <input type="date" id="add-memory-date" required>
+            </div>
+            <div class="add-memory-field">
+              <label for="add-memory-location">Location (optional)</label>
+              <input type="text" id="add-memory-location" placeholder="e.g., 📍 Manila Bay">
+            </div>
+          </div>
+
+          <div class="add-memory-field">
+            <label for="add-memory-title-input">Title *</label>
+            <input type="text" id="add-memory-title-input" placeholder="e.g., Sunset Coffee Date" required>
+          </div>
+
+          <div class="add-memory-field">
+            <label for="add-memory-caption">Caption (optional)</label>
+            <textarea id="add-memory-caption" rows="3" placeholder="Write a sweet memory note..."></textarea>
+          </div>
+
+          <label class="add-memory-checkbox">
+            <input type="checkbox" id="add-memory-hero">
+            <span>Feature in hero slideshow</span>
+          </label>
+
+          <div class="add-memory-voice-box">
+            <button type="button" id="add-voice-record-btn" class="album-action-btn">🎙 Record Voice Note (max 60s)</button>
+            <span id="add-voice-duration" class="tabular-nums"></span>
+          </div>
+
+          <p id="add-memory-status" class="add-memory-status" aria-live="polite"></p>
+
+          <button type="submit" id="add-memory-submit" class="add-memory-submit-btn">Save Memory</button>
+        </form>
       </div>
     </div>
   </div>
@@ -338,13 +674,32 @@
     </div>
   </div>
 
+  <!-- Floating "Send a Virtual Hug" Action Button & Toast -->
+  <div class="virtual-hug-container" id="virtual-hug-container">
+    <div class="virtual-hug-toast" id="virtual-hug-toast" role="status" aria-live="polite">
+      <span class="toast-emoji">🫂</span>
+      <span class="toast-text" id="virtual-hug-toast-text">Sending you the warmest hug right now!</span>
+    </div>
+
+    <button class="virtual-hug-btn" id="virtual-hug-btn" title="Send a Virtual Hug to Bebbu" aria-label="Send a Virtual Hug">
+      <div class="hug-btn-pulse"></div>
+      <svg class="hug-heart-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+      </svg>
+      <span class="hug-btn-label">Virtual Hug</span>
+    </button>
+  </div>
+
+  </main>
+
   <!-- Footer -->
-  <footer class="footer">
+  <footer class="footer reveal">
     <button class="footer-heart-btn" id="heart-burst-btn" title="Send a Heart!">💖</button>
     <p class="footer-text">Made with endless love • Happy 33rd monthsarry bebbu!</p>
   </footer>
 
-  <!-- Main JavaScript File -->
+  <!-- EXIF Metadata Parser & Main JavaScript File -->
+  <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js" defer></script>
   <script src="script.js"></script>
 </body>
 
