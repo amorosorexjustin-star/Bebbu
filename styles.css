@@ -31,14 +31,14 @@
   --text-light: #584385;
 
   /* Fonts */
-  --font-heading: 'Playfair Display', Georgia, serif;
+  --font-heading: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-serif: 'Cormorant Garamond', Georgia, serif;
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
-  /* Shadows & Elevation */
-  --shadow-sm: 0 4px 12px rgba(123, 94, 196, 0.04);
-  --shadow-md: 0 12px 30px -8px rgba(123, 94, 196, 0.08), 0 0 15px rgba(139, 108, 214, 0.1);
-  --shadow-lg: 0 25px 50px -12px rgba(123, 94, 196, 0.15), 0 0 25px rgba(139, 108, 214, 0.2);
+  /* Shadows & Elevation (Minimalist hairline depth) */
+  --shadow-sm: 0 2px 10px rgba(46, 29, 87, 0.05);
+  --shadow-md: 0 8px 24px -10px rgba(46, 29, 87, 0.10);
+  --shadow-lg: 0 14px 34px -12px rgba(46, 29, 87, 0.14);
 
   /* Transitions */
   --transition-fast: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1177,11 +1177,12 @@ main {
 
 .reason-num {
   font-family: var(--font-heading);
-  font-size: 2.2rem;
+  font-size: 1.85rem;
   font-weight: 800;
-  color: rgba(139, 108, 214, 0.35);
+  font-variant-numeric: tabular-nums;
+  color: var(--rose-gold-text);
   margin-bottom: 0.5rem;
-  line-height: 1;
+  line-height: 1.15;
 }
 
 .reason-title {
@@ -2173,6 +2174,22 @@ main {
 /* --------------------------------------------------------------------------
    17. WCAG 2.2 AA Contrast, Typography, Safe Areas & Mobile Polish
    -------------------------------------------------------------------------- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
 html, body {
   overflow-x: clip;
   font-size: 16px;
@@ -2183,8 +2200,23 @@ body {
   min-height: 100dvh;
 }
 
-:focus-visible {
-  outline: 2px solid #7B5EC4;
+*:focus-visible,
+.hero-portrait-frame:focus-visible,
+.openwhen-card:focus-visible {
+  outline: 2px solid #2E1D57;
+  outline-offset: 2px;
+}
+
+.view-switch-btn.active:focus-visible,
+.filter-btn.active:focus-visible,
+.album-add-date-btn:focus-visible,
+.bouquet-option-btn.active:focus-visible,
+.bouquet-save-btn:focus-visible,
+.add-memory-submit-btn:focus-visible,
+.album-delete-confirm-btn:focus-visible,
+.skip-to-content:focus-visible,
+.lightbox-modal *:focus-visible {
+  outline: 2px solid #FDE047;
   outline-offset: 2px;
 }
 
@@ -2193,11 +2225,14 @@ body {
   top: -100px;
   left: 1rem;
   z-index: 9999;
-  background: var(--velvet-burgundy);
-  color: #FCFAFF;
-  padding: 0.75rem 1.25rem;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  background: #7B5EC4;
+  color: #FFFFFF;
+  padding: 0.65rem 1.25rem;
   border-radius: 999px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.9rem;
   text-decoration: none;
   transition: top 0.2s ease;
@@ -2220,20 +2255,58 @@ body {
   padding-bottom: calc(3rem + env(safe-area-inset-bottom));
 }
 
+/* Fluid Typography Hierarchy & 16px Body Floor */
 .hero-title,
-.section-title {
+.section-title,
+.month-name,
+.reason-title,
+.memory-title,
+.calendar-modal-title,
+.openwhen-modal-title,
+.lightbox-caption-title {
   line-height: 1.15;
 }
 
-.letter-body {
+.hero-title {
+  font-size: clamp(2.4rem, 5.5vw, 4.75rem);
+}
+
+.section-title {
+  font-size: clamp(1.85rem, 3.8vw, 2.85rem);
+}
+
+.letter-body,
+.openwhen-letter-text {
+  font-size: clamp(1.0625rem, 0.6vw + 0.95rem, 1.22rem);
   line-height: 1.65;
   max-width: 65ch;
   margin-left: auto;
   margin-right: auto;
 }
 
+.memory-desc,
+.reason-text,
+.album-photo-caption,
+.milestone-caption,
+.openwhen-card-desc,
+.lightbox-caption-desc,
+.add-memory-status,
+.bouquet-status-msg {
+  font-size: clamp(1rem, 0.25vw + 0.95rem, 1.05rem);
+  line-height: 1.65;
+  max-width: 65ch;
+}
+
+.lightbox-caption-desc {
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0 auto;
+}
+
+/* Guaranteed WCAG AA Muted Text on Frosted Surfaces (7.86:1) & Galaxy Backdrop (>= 8.0:1) */
 .section-subtitle,
 .calendar-modal-badge,
+.month-year-sub,
+.memory-tag,
 .memory-date,
 .memory-location,
 .album-photo-date,
@@ -2241,36 +2314,68 @@ body {
 .milestone-label,
 .openwhen-tag,
 .openwhen-modal-subtitle,
-.nav-logo span {
-  color: var(--rose-gold-text);
+.nav-logo span,
+.nav-link {
+  color: #584385;
 }
 
+.nav-link.active,
+.nav-link[aria-current="location"],
+.nav-link:hover {
+  color: #2E1D57;
+}
+
+/* Hard 12px (0.75rem) Floor on All Micro-Labels */
 .timer-label,
-.calendar-month-badge,
-.calendar-weekdays span,
-.memory-date,
+.cal-days-header,
+.cal-days-header span,
+.cal-day-count,
+.cal-heart,
+.month-year-sub,
+.month-photo-badge,
+.month-open-btn,
+.month-memory-desc,
+.memory-tag,
+.memory-date-badge,
+.memory-footer,
 .album-photo-date,
+.album-photo-location,
 .milestone-label,
 .openwhen-tag,
-.calendar-modal-badge {
+.openwhen-card-action,
+.openwhen-stamp-badge,
+.calendar-modal-badge,
+.bouquet-control-label,
+.add-memory-field label,
+.field-error,
+.lightbox-counter {
   font-size: max(0.75rem, 12px);
 }
 
+/* Tabular Numbers on All Counters, Calendar Digits & Progress Metrics */
 .timer-value,
 .milestone-value,
-.calendar-day,
-.day-num,
-.calendar-month-badge,
-.lightbox-counter {
+.cal-day,
+.cal-day-count,
+.month-year-sub,
+.month-photo-badge,
+.memory-index,
+.reason-num,
+.lightbox-counter,
+.bouquet-option-btn,
+.add-memory-progress-text,
+#add-voice-duration,
+.voice-note-duration {
   font-variant-numeric: tabular-nums;
 }
 
 input,
 textarea,
 select {
-  font-size: 16px;
+  font-size: max(16px, 1rem);
 }
 
+/* Minimum 44x44px Accessible Touch Targets & Interactive States */
 .music-toggle-btn,
 .view-switch-btn,
 .filter-btn,
@@ -2278,8 +2383,36 @@ select {
 .openwhen-modal-close,
 .lightbox-btn,
 .lightbox-nav-btn,
-.virtual-hug-btn {
+.virtual-hug-btn,
+.month-photo-badge,
+.month-open-btn,
+.footer-heart-btn,
+.album-action-btn,
+.album-delete-btn,
+.album-delete-confirm-btn,
+.album-delete-cancel-btn {
   min-height: 44px;
+}
+
+.calendar-modal-close,
+.openwhen-modal-close,
+.lightbox-btn,
+.footer-heart-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+button:disabled,
+.add-memory-submit-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none !important;
 }
 
 .calendar-modal,
@@ -2304,15 +2437,39 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
   body::before {
     animation: none !important;
+    transform: none !important;
   }
   .hero-enter,
-  .reveal {
+  .reveal,
+  .reveal.reveal-from-top,
+  .reveal.reveal-from-bottom,
+  .scroll-indicator .wheel,
+  .cal-heart,
+  .hug-btn-pulse,
+  .floating-hug-heart,
+  .sound-wave span {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
     transition: none !important;
+  }
+  .hero-portrait-frame:hover,
+  .hero-portrait-frame:hover .hero-slide.active,
+  .hero-portrait-frame:hover .hero-slide.previous,
+  .album-photo-card:hover,
+  .album-photo-card:hover .album-photo-img,
+  .memory-card:hover,
+  .memory-card:hover .memory-img,
+  .reason-card:hover,
+  .milestone-card:hover,
+  .openwhen-card:hover,
+  .month-calendar-card:hover {
+    transform: none !important;
   }
 }
 
@@ -2327,6 +2484,7 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  min-height: 44px;
   font-size: clamp(0.9rem, 3.6vw, 1.35rem);
 }
 
@@ -2350,7 +2508,7 @@ select {
   height: 44px;
   border-radius: 999px;
   background: #EDE5FF;
-  border: 1px solid rgba(139, 108, 214, 0.24);
+  border: 1px solid rgba(123, 94, 196, 0.28);
   color: #5B4391;
   cursor: pointer;
 }
@@ -2362,9 +2520,9 @@ select {
   margin-top: 0.65rem;
   padding: 0.75rem;
   border-radius: 16px;
-  background: #FCFAFF;
-  border: 1px solid rgba(139, 108, 214, 0.24);
-  box-shadow: 0 12px 28px rgba(123, 94, 196, 0.12);
+  background: rgba(251, 249, 255, 0.96);
+  border: 1px solid rgba(123, 94, 196, 0.28);
+  box-shadow: var(--shadow-md);
 }
 
 .mobile-nav-drawer.hidden {
@@ -2378,25 +2536,27 @@ select {
   padding: 0.5rem 0.85rem;
   border-radius: 10px;
   text-decoration: none;
-  color: #4E3A78;
+  color: #3D2B63;
   font-weight: 600;
   font-size: 1rem;
 }
 
-.mobile-nav-link:hover {
+.mobile-nav-link:hover,
+.mobile-nav-link[aria-current="location"] {
   background: #EDE5FF;
+  color: #2E1D57;
 }
 
 /* Galaxy Backdrop & Yellow/Lavender WCAG AA Contrast Overrides */
 .header {
-  background: rgba(251, 249, 255, 0.72);
+  background: rgba(251, 249, 255, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(123, 94, 196, 0.22);
 }
 
 .header.scrolled {
-  background: rgba(251, 249, 255, 0.90);
+  background: rgba(251, 249, 255, 0.92);
   border-bottom: 1px solid rgba(123, 94, 196, 0.28);
 }
 
@@ -2428,22 +2588,26 @@ select {
 .envelope-seal,
 .milestone-card.milestone-highlight .milestone-icon-wrapper {
   background: linear-gradient(135deg, #FEF08A, #FDE047);
-  border: 1.5px solid #9B7EDE;
+  border: 1.5px solid #7B5EC4;
   color: #2E1D57;
 }
 
 .milestone-card,
 .reason-card,
-.calendar-month-card,
+.month-calendar-card,
 .memory-card,
 .openwhen-card,
 .letter-envelope,
 .hero-timer-container,
 .calendar-modal-content,
 .openwhen-modal-content,
-.virtual-hug-toast {
+.virtual-hug-toast,
+.album-photo-card {
   background: rgba(251, 249, 255, 0.90);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(123, 94, 196, 0.28);
+  box-shadow: var(--shadow-md);
 }
 
 .title-divider .heart,
@@ -2452,11 +2616,11 @@ select {
 }
 
 .hero-timer-container {
-  box-shadow: 0 10px 28px -8px rgba(123, 94, 196, 0.14), 0 0 18px rgba(253, 224, 71, 0.25);
+  box-shadow: 0 8px 24px -10px rgba(46, 29, 87, 0.14), 0 0 18px rgba(253, 224, 71, 0.22);
 }
 
 .hero-title .gradient-text {
-  background: linear-gradient(135deg, #7B5EC4 0%, #5B4391 100%);
+  background: linear-gradient(135deg, #7B5EC4 0%, #2E1D57 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -2468,26 +2632,121 @@ select {
 
 .filter-btn.active,
 .view-switch-btn.active,
-.view-album-btn,
+.month-photo-badge:hover,
 .calendar-modal-close:hover,
 .openwhen-modal-close:hover {
   background: #7B5EC4;
   color: #FFFFFF;
+  border-color: #7B5EC4;
+}
+
+.cal-day.has-memory:hover {
+  background: #7B5EC4;
+  color: #FFFFFF;
+  border-color: #7B5EC4;
 }
 
 .virtual-hug-btn {
   background: #FEF08A;
-  border: 1px solid rgba(139, 108, 214, 0.28);
-  color: #3D2B63;
-}
-
-.hug-heart-icon,
-.hug-btn-label {
-  color: #3D2B63;
+  border: 1px solid rgba(123, 94, 196, 0.28);
+  color: #2E1D57;
 }
 
 .hug-btn-pulse {
   border-color: #9B7EDE;
+}
+
+/* Inline Validation, Progress Bar & Non-Destructive Delete Controls */
+.field-error {
+  color: #881337;
+  font-weight: 600;
+  min-height: 1.1rem;
+  display: block;
+}
+
+.add-memory-field [aria-invalid="true"] {
+  border-color: #9F1239;
+  background: #FFF1F2;
+}
+
+.add-memory-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.add-memory-progress-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: #EDE5FF;
+  border: 1px solid rgba(123, 94, 196, 0.28);
+  overflow: hidden;
+}
+
+.add-memory-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: #7B5EC4;
+  transition: width 0.2s ease;
+}
+
+.add-memory-progress-text {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #2E1D57;
+  min-width: 3ch;
+  text-align: right;
+}
+
+.add-memory-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.album-photo-actions {
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(123, 94, 196, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.album-delete-btn,
+.album-delete-cancel-btn {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(123, 94, 196, 0.28);
+  background: #EDE5FF;
+  color: #3D2B63;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.album-delete-confirm-btn {
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid #9F1239;
+  background: #9F1239;
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.album-delete-confirm-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 @media (max-width: 767px) {
@@ -2506,6 +2765,10 @@ select {
   .music-toggle-btn {
     padding: 0.4rem 0.75rem;
     font-size: 0.82rem;
+  }
+
+  .gallery-view-switcher {
+    flex-wrap: wrap;
   }
 
   .gallery-filters {
@@ -2532,7 +2795,7 @@ select {
     grid-template-columns: 1fr;
   }
 
-  .calendar-day {
+  .cal-day:not(.empty) {
     min-height: 44px;
   }
 

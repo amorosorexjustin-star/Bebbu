@@ -244,31 +244,37 @@ document.addEventListener('DOMContentLoaded', () => {
      -------------------------------------------------------------------------- */
   const navbar = document.getElementById('navbar');
   const navLinks = document.querySelectorAll('.nav-link');
+  const mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
   const sections = document.querySelectorAll('section');
 
-  window.addEventListener('scroll', () => {
+  function updateActiveNav() {
     if (window.scrollY > 40) {
-      navbar.classList.add('scrolled');
+      navbar?.classList.add('scrolled');
     } else {
-      navbar.classList.remove('scrolled');
+      navbar?.classList.remove('scrolled');
     }
 
-    let currentSection = '';
+    let currentSection = 'hero';
     sections.forEach(section => {
-      const sectionTop = section.offsetTop - 120;
-      const sectionHeight = section.offsetHeight;
-      if (window.scrollY >= sectionTop && window.scrollY < sectionTop + sectionHeight) {
-        currentSection = section.getAttribute('id');
+      const sectionTop = section.offsetTop - 140;
+      if (window.scrollY >= sectionTop) {
+        currentSection = section.getAttribute('id') || currentSection;
       }
     });
 
-    navLinks.forEach(link => {
-      link.classList.remove('active');
-      if (link.getAttribute('href') === `#${currentSection}`) {
-        link.classList.add('active');
+    [...navLinks, ...mobileNavLinks].forEach(link => {
+      const isCurrent = link.getAttribute('href') === `#${currentSection}`;
+      link.classList.toggle('active', isCurrent);
+      if (isCurrent) {
+        link.setAttribute('aria-current', 'location');
+      } else {
+        link.removeAttribute('aria-current');
       }
     });
-  });
+  }
+
+  window.addEventListener('scroll', updateActiveNav, { passive: true });
+  updateActiveNav();
 
   /* --------------------------------------------------------------------------
      5. Bidirectional Scroll Direction Tracker & Scroll Reveal Animations
@@ -356,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
   observeReveals(document);
 
   /* --------------------------------------------------------------------------
-     5b. Mobile Navigation Drawer Toggle
+     5b. Mobile Navigation Drawer Toggle & Shared Dialog Focus Trap
      -------------------------------------------------------------------------- */
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
   const mobileNavDrawer = document.getElementById('mobile-nav-drawer');
@@ -371,7 +377,80 @@ document.addEventListener('DOMContentLoaded', () => {
         mobileMenuBtn.setAttribute('aria-expanded', 'false');
       });
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !mobileNavDrawer.classList.contains('hidden')) {
+        mobileNavDrawer.classList.add('hidden');
+        mobileMenuBtn.setAttribute('aria-expanded', 'false');
+        mobileMenuBtn.focus();
+      }
+    });
   }
+
+  const dialogRestoreMap = new WeakMap();
+
+  function getModalFocusables(modalEl) {
+    if (!modalEl) return [];
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.from(modalEl.querySelectorAll(selector)).filter(el => {
+      if (el.classList.contains('hidden') || el.closest('.hidden')) return false;
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+  }
+
+  function openAccessibleDialog(modalEl, preferredFocusEl = null) {
+    if (!modalEl) return;
+    if (!dialogRestoreMap.has(modalEl) && document.activeElement instanceof HTMLElement) {
+      dialogRestoreMap.set(modalEl, document.activeElement);
+    }
+    modalEl.classList.add('active');
+    modalEl.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+
+    requestAnimationFrame(() => {
+      const target = (preferredFocusEl && !preferredFocusEl.classList.contains('hidden'))
+        ? preferredFocusEl
+        : getModalFocusables(modalEl)[0];
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function closeAccessibleDialog(modalEl, restoreFocus = true) {
+    if (!modalEl) return;
+    modalEl.classList.remove('active');
+    modalEl.setAttribute('aria-hidden', 'true');
+    const anyOpen = document.querySelector('.calendar-modal.active, .lightbox-modal.active, .openwhen-modal.active');
+    if (!anyOpen) {
+      document.body.style.overflow = '';
+    }
+    const returnEl = dialogRestoreMap.get(modalEl);
+    dialogRestoreMap.delete(modalEl);
+    if (restoreFocus && returnEl && document.contains(returnEl) && typeof returnEl.focus === 'function') {
+      returnEl.focus({ preventScroll: true });
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const openModals = Array.from(document.querySelectorAll('.calendar-modal.active, .lightbox-modal.active, .openwhen-modal.active'));
+    const topModal = openModals[openModals.length - 1];
+    if (!topModal) return;
+
+    const focusables = getModalFocusables(topModal);
+    if (focusables.length === 0) return;
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !topModal.contains(document.activeElement))) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
 
   /* --------------------------------------------------------------------------
      6. Dynamic Interactive Calendar & Multi-Photo Album Engine
@@ -690,6 +769,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  async function deleteIndexedDBMemory(id) {
+    try {
+      const db = await openMemoriesDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
+  }
+
   function compressImageToDataUrl(file, maxWidth = 1600) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -785,6 +878,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const addMemoryCaptionInput = document.getElementById('add-memory-caption');
   const addMemoryHeroCheckbox = document.getElementById('add-memory-hero');
   const addMemoryStatus = document.getElementById('add-memory-status');
+  const addMemorySubmitBtn = document.getElementById('add-memory-submit');
+  const addMemoryCancelBtn = document.getElementById('add-memory-cancel');
+  const addMemoryProgressWrap = document.getElementById('add-memory-progress-wrap');
+  const addMemoryProgressBar = document.getElementById('add-memory-progress-bar');
+  const addMemoryProgressText = document.getElementById('add-memory-progress-text');
+  const errAddFiles = document.getElementById('err-add-files');
+  const errAddDate = document.getElementById('err-add-date');
+  const errAddTitle = document.getElementById('err-add-title');
+  const memoriesLiveStatus = document.getElementById('memories-live-status');
   const addVoiceRecordBtn = document.getElementById('add-voice-record-btn');
   const addVoiceDurationEl = document.getElementById('add-voice-duration');
   const albumVoiceNotesEl = document.getElementById('album-voice-notes');
@@ -918,7 +1020,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const maxYearNum = monthsData.reduce((acc, m) => Math.max(acc, m.yearNum), 1);
-    let html = `<button class="filter-btn ${currentActiveFilter === 'all' ? 'active' : ''}" data-filter="all">All <span class="tabular-nums">${totalMonths}</span> Months</button>`;
+    let html = `<button type="button" class="filter-btn ${currentActiveFilter === 'all' ? 'active' : ''}" data-filter="all" aria-pressed="${currentActiveFilter === 'all'}">All <span class="tabular-nums">${totalMonths}</span> Months</button>`;
 
     for (let y = 1; y <= maxYearNum; y++) {
       const startM = (y - 1) * 12 + 1;
@@ -926,17 +1028,24 @@ document.addEventListener('DOMContentLoaded', () => {
       const startCalYear = 2023 + y - 1;
       const endCalYear = startCalYear + 1;
       const cat = `year${y}`;
-      html += `<button class="filter-btn ${currentActiveFilter === cat ? 'active' : ''}" data-filter="${cat}">Year ${y} • Months ${startM} - ${endM} (${startCalYear} - ${endCalYear})</button>`;
+      html += `<button type="button" class="filter-btn ${currentActiveFilter === cat ? 'active' : ''}" data-filter="${cat}" aria-pressed="${currentActiveFilter === cat}">Year ${y} • Months ${startM} - ${endM} (${startCalYear} - ${endCalYear})</button>`;
     }
 
     filtersContainer.innerHTML = html;
     filtersContainer.querySelectorAll('.filter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        filtersContainer.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        filtersContainer.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
+        });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         currentActiveFilter = btn.getAttribute('data-filter') || 'all';
         renderCalendarView(currentActiveFilter);
         renderGridView(currentActiveFilter);
+        if (memoriesLiveStatus) {
+          memoriesLiveStatus.textContent = `Showing ${btn.textContent.trim()}.`;
+        }
       });
     });
   }
@@ -1086,7 +1195,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const displayDate = p.date || formatLongDate(p.memory_date);
 
         card.innerHTML = `
-          <div class="memory-img-wrapper" onclick="openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0})">
+          <div class="memory-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${p.title} (${displayDate})" onclick="openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0});}">
             <img src="${p.src}" alt="${p.title} — ${displayDate}" class="memory-img">
             <span class="memory-date-badge">${displayDate}</span>
             <div class="img-overlay">
@@ -1147,7 +1256,7 @@ document.addEventListener('DOMContentLoaded', () => {
       voiceEntries.forEach(vn => {
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.5rem 0.75rem;border-radius:12px;border:1px solid rgba(123,94,196,0.24);background:#FCFAFF;';
-        row.innerHTML = `<span style="font-size:0.84rem;font-weight:600;color:#2E1D57;">🎙 ${vn.title} (${vn.voice_duration || 0}s)</span><audio controls src="${vn.voice_url}" style="height:32px;"></audio>`;
+        row.innerHTML = `<span style="font-size:0.84rem;font-weight:600;color:#2E1D57;">🎙 ${vn.title} (<span class="voice-note-duration tabular-nums">${vn.voice_duration || 0}s</span>)</span><audio controls src="${vn.voice_url}" style="height:32px;"></audio>`;
         albumVoiceNotesEl.appendChild(row);
       });
     }
@@ -1157,11 +1266,12 @@ document.addEventListener('DOMContentLoaded', () => {
     photosToShow.forEach(p => {
       const globalIndex = allFlattenedPhotos.findIndex(item => item.id === p.id || (item.title === p.title && item.src === p.src));
       const displayDate = p.date || formatLongDate(p.memory_date);
+      const isUserAdded = !String(p.id).startsWith('base-');
 
       const photoCard = document.createElement('div');
       photoCard.className = 'album-photo-card';
       photoCard.innerHTML = `
-        <div class="album-photo-img-wrapper">
+        <div class="album-photo-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${p.title} (${displayDate})">
           <img src="${p.src}" alt="${p.title} — ${displayDate}" class="album-photo-img">
           <span class="album-photo-date">${displayDate}</span>
         </div>
@@ -1169,29 +1279,93 @@ document.addEventListener('DOMContentLoaded', () => {
           <h4 class="album-photo-title">${p.title}</h4>
           <p class="album-photo-caption">${p.caption || ''}</p>
           <span class="album-photo-location">${p.location || ''}</span>
+          ${isUserAdded ? `
+            <div class="album-photo-actions">
+              <button type="button" class="album-delete-btn" aria-label="Delete ${p.title}">Delete</button>
+              <span class="album-delete-confirm-group hidden">
+                <button type="button" class="album-delete-confirm-btn">Confirm Delete</button>
+                <button type="button" class="album-delete-cancel-btn">Cancel</button>
+              </span>
+            </div>
+          ` : ''}
         </div>
       `;
 
-      photoCard.addEventListener('click', () => {
-        closeCalendarAlbumModal();
+      const imgTrigger = photoCard.querySelector('.album-photo-img-wrapper');
+      const openPhotoInLightbox = () => {
+        closeAccessibleDialog(calendarModal, false);
         openLightboxFromIndex(globalIndex >= 0 ? globalIndex : 0);
-      });
+      };
+      if (imgTrigger) {
+        imgTrigger.addEventListener('click', openPhotoInLightbox);
+        imgTrigger.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openPhotoInLightbox();
+          }
+        });
+      }
+
+      if (isUserAdded) {
+        const delBtn = photoCard.querySelector('.album-delete-btn');
+        const confirmGroup = photoCard.querySelector('.album-delete-confirm-group');
+        const confirmBtn = photoCard.querySelector('.album-delete-confirm-btn');
+        const cancelBtn = photoCard.querySelector('.album-delete-cancel-btn');
+
+        delBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          delBtn.classList.add('hidden');
+          confirmGroup?.classList.remove('hidden');
+          confirmBtn?.focus();
+        });
+
+        cancelBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          confirmGroup?.classList.add('hidden');
+          delBtn?.classList.remove('hidden');
+          delBtn?.focus();
+        });
+
+        confirmBtn?.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          confirmBtn.disabled = true;
+          const memId = String(p.id);
+          if (memId.startsWith('local-')) {
+            await deleteIndexedDBMemory(memId);
+          } else {
+            const apiBase = window.__BEBBU_API_BASE__ || '';
+            const token = window.__BEBBU_ID_TOKEN__ || '';
+            try {
+              await fetch(`${apiBase}/api/memories/${encodeURIComponent(memId)}`, {
+                method: 'DELETE',
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+              });
+            } catch {
+              // Keep local UI state consistent even offline
+            }
+          }
+          allMemories = allMemories.filter(item => String(item.id) !== memId);
+          refreshCalendarAndGallery();
+          const refreshedMonth = monthsData.find(m => m.id === monthObj.id);
+          if (refreshedMonth) {
+            openCalendarAlbumModal(refreshedMonth, activeAlbumDay);
+            albumSubtitle.textContent = `Removed "${p.title}". ${albumSubtitle.textContent}`;
+          } else {
+            closeCalendarAlbumModal();
+          }
+        });
+      }
 
       albumPhotosGrid.appendChild(photoCard);
       const albumImg = photoCard.querySelector('img');
       if (albumImg) attachImageFallback(albumImg, p.src);
     });
 
-    calendarModal.classList.add('active');
-    calendarModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    openAccessibleDialog(calendarModal, calendarModalClose);
   }
 
   function closeCalendarAlbumModal() {
-    if (!calendarModal) return;
-    calendarModal.classList.remove('active');
-    calendarModal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = 'auto';
+    closeAccessibleDialog(calendarModal, true);
   }
 
   if (albumShowMonthBtn) {
@@ -1205,7 +1379,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!activeAlbumMonth) return;
       const dayNum = activeAlbumDay !== null ? activeAlbumDay : 1;
       const prefill = `${activeAlbumMonth.id}-${String(dayNum).padStart(2, '0')}`;
-      closeCalendarAlbumModal();
+      closeAccessibleDialog(calendarModal, false);
       openAddMemoryModal(prefill);
     });
   }
@@ -1217,6 +1391,33 @@ document.addEventListener('DOMContentLoaded', () => {
     calendarModal.addEventListener('click', (e) => {
       if (e.target === calendarModal) closeCalendarAlbumModal();
     });
+  }
+
+  function clearAddMemoryErrors() {
+    [
+      [addMemoryFilesInput, errAddFiles],
+      [addMemoryDateInput, errAddDate],
+      [addMemoryTitleInput, errAddTitle]
+    ].forEach(([input, errEl]) => {
+      if (input) input.removeAttribute('aria-invalid');
+      if (errEl) errEl.textContent = '';
+    });
+  }
+
+  function setUploadProgress(percent) {
+    if (!addMemoryProgressWrap || !addMemoryProgressBar || !addMemoryProgressText) return;
+    if (percent === null) {
+      addMemoryProgressWrap.classList.add('hidden');
+      addMemoryProgressWrap.setAttribute('aria-hidden', 'true');
+      addMemoryProgressBar.style.width = '0%';
+      addMemoryProgressText.textContent = '0%';
+      return;
+    }
+    const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+    addMemoryProgressWrap.classList.remove('hidden');
+    addMemoryProgressWrap.setAttribute('aria-hidden', 'false');
+    addMemoryProgressBar.style.width = `${clamped}%`;
+    addMemoryProgressText.textContent = `${clamped}%`;
   }
 
   // Add Memory Modal Logic
@@ -1231,21 +1432,19 @@ document.addEventListener('DOMContentLoaded', () => {
     if (addMemoryCaptionInput) addMemoryCaptionInput.value = '';
     if (addMemoryHeroCheckbox) addMemoryHeroCheckbox.checked = false;
     if (addMemoryStatus) addMemoryStatus.textContent = '';
+    if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = false;
+    clearAddMemoryErrors();
+    setUploadProgress(null);
     recordedVoiceBlob = null;
     recordedVoiceSeconds = 0;
     if (addVoiceRecordBtn) addVoiceRecordBtn.textContent = '🎙 Record Voice Note (max 60s)';
     if (addVoiceDurationEl) addVoiceDurationEl.textContent = '';
 
-    addMemoryModal.classList.add('active');
-    addMemoryModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    openAccessibleDialog(addMemoryModal, addMemoryFilesInput || addMemoryClose);
   }
 
   function closeAddMemoryModal() {
-    if (!addMemoryModal) return;
-    addMemoryModal.classList.remove('active');
-    addMemoryModal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = 'auto';
+    closeAccessibleDialog(addMemoryModal, true);
   }
 
   if (btnAddPhoto) {
@@ -1253,6 +1452,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   if (addMemoryClose) {
     addMemoryClose.addEventListener('click', closeAddMemoryModal);
+  }
+  if (addMemoryCancelBtn) {
+    addMemoryCancelBtn.addEventListener('click', closeAddMemoryModal);
   }
   if (addMemoryModal) {
     addMemoryModal.addEventListener('click', (e) => {
@@ -1310,21 +1512,68 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (addMemoryForm) {
+    addMemoryFilesInput?.addEventListener('change', () => {
+      if (addMemoryFilesInput.files?.length) {
+        addMemoryFilesInput.removeAttribute('aria-invalid');
+        if (errAddFiles) errAddFiles.textContent = '';
+      }
+    });
+    addMemoryDateInput?.addEventListener('input', () => {
+      if (addMemoryDateInput.value) {
+        addMemoryDateInput.removeAttribute('aria-invalid');
+        if (errAddDate) errAddDate.textContent = '';
+      }
+    });
+    addMemoryTitleInput?.addEventListener('input', () => {
+      if (addMemoryTitleInput.value.trim()) {
+        addMemoryTitleInput.removeAttribute('aria-invalid');
+        if (errAddTitle) errAddTitle.textContent = '';
+      }
+    });
+
     addMemoryForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      clearAddMemoryErrors();
+
       const files = Array.from(addMemoryFilesInput?.files || []);
       const memoryDate = addMemoryDateInput?.value || '';
-      const baseTitle = addMemoryTitleInput?.value.trim() || 'Sweet Memory';
+      const baseTitle = addMemoryTitleInput?.value.trim() || '';
       const location = addMemoryLocationInput?.value.trim() || '';
       const caption = addMemoryCaptionInput?.value.trim() || '';
       const isHero = Boolean(addMemoryHeroCheckbox?.checked);
 
-      if (files.length === 0 || !memoryDate) {
-        if (addMemoryStatus) addMemoryStatus.textContent = 'Please select at least one photo and a date.';
+      let firstInvalid = null;
+      if (files.length === 0) {
+        addMemoryFilesInput?.setAttribute('aria-invalid', 'true');
+        if (errAddFiles) errAddFiles.textContent = 'Please select at least one JPEG, PNG, or WebP photo.';
+        firstInvalid = firstInvalid || addMemoryFilesInput;
+      } else if (files.some(f => !['image/jpeg', 'image/png', 'image/webp'].includes(f.type))) {
+        addMemoryFilesInput?.setAttribute('aria-invalid', 'true');
+        if (errAddFiles) errAddFiles.textContent = 'Only JPEG, PNG, or WebP images are supported.';
+        firstInvalid = firstInvalid || addMemoryFilesInput;
+      }
+
+      if (!memoryDate) {
+        addMemoryDateInput?.setAttribute('aria-invalid', 'true');
+        if (errAddDate) errAddDate.textContent = 'Please pick a memory date.';
+        firstInvalid = firstInvalid || addMemoryDateInput;
+      }
+
+      if (!baseTitle) {
+        addMemoryTitleInput?.setAttribute('aria-invalid', 'true');
+        if (errAddTitle) errAddTitle.textContent = 'Please add a short title for this memory.';
+        firstInvalid = firstInvalid || addMemoryTitleInput;
+      }
+
+      if (firstInvalid) {
+        if (addMemoryStatus) addMemoryStatus.textContent = 'Please fix the highlighted fields before saving.';
+        firstInvalid.focus();
         return;
       }
 
-      if (addMemoryStatus) addMemoryStatus.textContent = 'Saving memory...';
+      if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = true;
+      setUploadProgress(5);
+      if (addMemoryStatus) addMemoryStatus.textContent = `Saving ${files.length} photo${files.length > 1 ? 's' : ''}...`;
 
       const newRecords = [];
       const newHeroUrls = [];
@@ -1332,6 +1581,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const token = window.__BEBBU_ID_TOKEN__ || '';
 
       for (let i = 0; i < files.length; i++) {
+        setUploadProgress(((i + 0.5) / files.length) * 100);
         const file = files[i];
         const title = files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle;
         const dayNum = Number(memoryDate.split('-')[2]);
@@ -1429,6 +1679,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         newRecords.push(savedRecord);
         if (isHero) newHeroUrls.push(savedRecord.src);
+        setUploadProgress(((i + 1) / files.length) * 100);
       }
 
       allMemories = [...allMemories, ...newRecords];
@@ -1438,9 +1689,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const uploadedDay = Number(memoryDate.split('-')[2]);
       const targetMonthObj = monthsData.find(m => m.id === uploadedMonthId);
 
-      closeAddMemoryModal();
+      if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = false;
+      closeAccessibleDialog(addMemoryModal, false);
       if (targetMonthObj) {
         openCalendarAlbumModal(targetMonthObj, uploadedDay);
+      }
+      if (memoriesLiveStatus) {
+        memoriesLiveStatus.textContent = `Saved ${newRecords.length} photo memory for ${formatLongDate(memoryDate)}.`;
       }
     });
   }
@@ -1449,20 +1704,26 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnCalendarView && btnGridView) {
     btnCalendarView.addEventListener('click', () => {
       btnCalendarView.classList.add('active');
+      btnCalendarView.setAttribute('aria-pressed', 'true');
       btnGridView.classList.remove('active');
+      btnGridView.setAttribute('aria-pressed', 'false');
       currentViewMode = 'calendar';
       calendarContainer.classList.remove('hidden');
       gridContainer.classList.add('hidden');
       observeReveals(calendarContainer);
+      if (memoriesLiveStatus) memoriesLiveStatus.textContent = 'Switched to Calendar View.';
     });
 
     btnGridView.addEventListener('click', () => {
       btnGridView.classList.add('active');
+      btnGridView.setAttribute('aria-pressed', 'true');
       btnCalendarView.classList.remove('active');
+      btnCalendarView.setAttribute('aria-pressed', 'false');
       currentViewMode = 'grid';
       gridContainer.classList.remove('hidden');
       calendarContainer.classList.add('hidden');
       observeReveals(gridContainer);
+      if (memoriesLiveStatus) memoriesLiveStatus.textContent = 'Switched to Photo Grid View.';
     });
   }
 
@@ -1559,17 +1820,13 @@ document.addEventListener('DOMContentLoaded', () => {
     currentGalleryIndex = index;
     currentZoomScale = 1;
     updateLightboxContent();
-    lightboxModal.classList.add('active');
-    lightboxModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    openAccessibleDialog(lightboxModal, lightboxCloseBtn);
   };
 
   window.openLightbox = window.openLightboxFromIndex;
 
   function closeLightbox() {
-    lightboxModal.classList.remove('active');
-    lightboxModal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = 'auto';
+    closeAccessibleDialog(lightboxModal, true);
     currentZoomScale = 1;
     applyImageZoom();
   }
@@ -2068,16 +2325,11 @@ document.addEventListener('DOMContentLoaded', () => {
       openWhenText.innerHTML = note.paragraphs.map(p => `<p>${p}</p>`).join('');
     }
 
-    openWhenModal.classList.add('active');
-    openWhenModal.setAttribute('aria-hidden', 'false');
-    document.body.style.overflow = 'hidden';
+    openAccessibleDialog(openWhenModal, openWhenCloseBtn);
   }
 
   function closeNoteModal() {
-    if (!openWhenModal) return;
-    openWhenModal.classList.remove('active');
-    openWhenModal.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    closeAccessibleDialog(openWhenModal, true);
   }
 
   openWhenCards.forEach(card => {
