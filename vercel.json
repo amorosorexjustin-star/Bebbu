@@ -1,5 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "outputDirectory": "."
+  "outputDirectory": ".",
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{assets/**,public/**,node_modules/**,.git/**,.venv/**}"
+    }
+  },
+  "routes": [
+    { "src": "^/backend(?:/.*)?$", "status": 404 },
+    { "src": "^/requirements\\.txt$", "status": 404 },
+    { "src": "^/firebase\\.json$", "status": 404 },
+    { "src": "^/firestore\\.rules$", "status": 404 },
+    { "src": "^/storage\\.rules$", "status": 404 },
+    { "src": "^/\\.firebaserc$", "status": 404 },
+    { "handle": "filesystem" },
+    { "src": "^/api/(.*)$", "dest": "/api/index" },
+    { "src": "^/health$", "dest": "/api/index" }
+  ]
 }
