@@ -26,6 +26,13 @@ def _resolve_cred_path(cred_path: str) -> Optional[Path]:
     return None
 
 
+def is_firebase_configured() -> bool:
+    if os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip():
+        return True
+    cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    return _resolve_cred_path(cred_path) is not None
+
+
 def init_firebase() -> None:
     global _app_initialized
     if _app_initialized or firebase_admin._apps:

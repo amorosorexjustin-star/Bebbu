@@ -18,6 +18,7 @@ from firebase_client import (
     get_bucket,
     get_db,
     get_optional_user,
+    is_firebase_configured,
     sign_get_url,
     sign_put_url,
     verify_couple_user,
@@ -149,6 +150,8 @@ def list_memories(
     date: Optional[str] = Query(default=None),
     place_name: Optional[str] = Query(default=None),
 ):
+    if not is_firebase_configured():
+        return {"memories": [], "source": "local-fallback"}
     db = get_db()
     docs = db.collection("memories").order_by("memory_date").stream()
 
@@ -240,6 +243,8 @@ def delete_memory(
 
 @app.get("/api/letters")
 def list_letters():
+    if not is_firebase_configured():
+        return {"letters": [], "source": "local-fallback"}
     db = get_db()
     docs = db.collection("letters").stream()
     letters = []
@@ -275,6 +280,8 @@ def create_letter(
 
 @app.get("/api/bucket-list")
 def list_bucket_items():
+    if not is_firebase_configured():
+        return {"items": [], "source": "local-fallback"}
     db = get_db()
     docs = db.collection("bucket_list").stream()
     items = [{"id": doc.id, **(doc.to_dict() or {})} for doc in docs]
@@ -458,6 +465,8 @@ def list_voice_notes(
     month: Optional[str] = Query(default=None),
     date: Optional[str] = Query(default=None),
 ):
+    if not is_firebase_configured():
+        return {"voice_notes": [], "source": "local-fallback"}
     db = get_db()
     notes = []
     for doc in db.collection("voice_notes").stream():
@@ -517,6 +526,8 @@ DEFAULT_BOUQUET_SETTINGS = {
 
 @app.get("/api/bouquet")
 def get_bouquet_settings():
+    if not is_firebase_configured():
+        return DEFAULT_BOUQUET_SETTINGS
     try:
         db = get_db()
         doc = db.collection("settings").document("custom_bouquet").get()
