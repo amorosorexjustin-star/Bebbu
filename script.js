@@ -3519,10 +3519,24 @@ document.addEventListener('DOMContentLoaded', () => {
       renderFrame(2600); // Immediately visible even before scroll observer triggers
     }
 
+    const applyLocalBouquet = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && saved.stemCount) {
+          Object.assign(state, saved);
+          buildDomeLayout();
+          syncControlButtons();
+          renderFrame(2600);
+        }
+      } catch {
+        // ignore
+      }
+    };
+
     fetch('/api/bouquet')
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
-        if (data && data.stem_count) {
+        if (data && data.stem_count && data.updated_at) {
           state.stemCount = Number(data.stem_count) || 12;
           state.shadePreset = data.shade_preset || 'lavender-mix';
           state.ribbonAccent = data.ribbon_accent || 'sunshine-yellow';
@@ -3531,21 +3545,11 @@ document.addEventListener('DOMContentLoaded', () => {
           syncControlButtons();
           if (hasBeenVisible) startBloomAnimation(false);
           else renderFrame(2600);
+        } else {
+          applyLocalBouquet();
         }
       })
-      .catch(() => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-          if (saved && saved.stemCount) {
-            Object.assign(state, saved);
-            buildDomeLayout();
-            syncControlButtons();
-            renderFrame(2600);
-          }
-        } catch {
-          // ignore
-        }
-      });
+      .catch(applyLocalBouquet);
 
     // IntersectionObserver triggers bloom when entering from above or below; resets when completely out of view
     if ('IntersectionObserver' in window) {

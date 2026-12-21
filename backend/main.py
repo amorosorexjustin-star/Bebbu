@@ -341,6 +341,16 @@ def get_daily_prompt(
     user: Optional[dict] = Depends(get_optional_user),
 ):
     dk = date_key or _today_key()
+    if not is_firebase_configured():
+        return {
+            "date_key": dk,
+            "question": _prompt_question_for(dk),
+            "my_answer": None,
+            "partner_answered": False,
+            "partner_answer": None,
+            "both_submitted": False,
+            "source": "local-fallback",
+        }
     db = get_db()
 
     prompt_doc = db.collection("daily_prompts").document(dk).get()
@@ -417,6 +427,16 @@ def submit_daily_prompt_answer(
 
 @app.get("/api/recaps/{month_key}")
 def get_monthly_recap(month_key: str):
+    if not is_firebase_configured():
+        return {
+            "month_key": month_key,
+            "photo_count": 0,
+            "unique_places": [],
+            "highlight_photo": None,
+            "reflection": "",
+            "updated_at": None,
+            "source": "local-fallback",
+        }
     db = get_db()
     docs = [
         _serialize_memory(doc.id, doc.to_dict() or {})
