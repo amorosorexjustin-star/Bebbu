@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import timedelta
+from pathlib import Path
 from typing import Optional
 
 import firebase_admin
@@ -8,9 +9,21 @@ from dotenv import load_dotenv
 from fastapi import Header, HTTPException, status
 from firebase_admin import auth, credentials, firestore, storage
 
-load_dotenv()
+BACKEND_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BACKEND_DIR.parent
+load_dotenv(BACKEND_DIR / ".env")
 
 _app_initialized = False
+
+
+def _resolve_cred_path(cred_path: str) -> Optional[Path]:
+    if not cred_path:
+        return None
+    p = Path(cred_path)
+    for candidate in (p, ROOT_DIR / p, BACKEND_DIR / p):
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def init_firebase() -> None:
@@ -23,11 +36,12 @@ def init_firebase() -> None:
     cred_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
     bucket_name = os.getenv("FIREBASE_STORAGE_BUCKET", "").strip() or None
 
+    resolved_path = _resolve_cred_path(cred_path)
     if sa_json:
         cred_dict = json.loads(sa_json)
         cred = credentials.Certificate(cred_dict)
-    elif cred_path and os.path.exists(cred_path):
-        cred = credentials.Certificate(cred_path)
+    elif resolved_path:
+        cred = credentials.Certificate(str(resolved_path))
     else:
         cred = credentials.ApplicationDefault()
 
@@ -108,12 +122,18 @@ def verify_couple_user(
     allowed_uids = _allowed_uids()
     allowed_emails = _allowed_emails()
 
-    if allowed_uids or allowed_emails:
-        if uid not in allowed_uids and email not in allowed_emails:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Account is not authorized for this couple workspace.",
-            )
+    if not allowed_uids and not allowed_emails:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Couple allowlist is not configured on the server.",
+        )
+
+    email_allowed = bool(decoded.get("email_verified")) and email in allowed_emails
+    if uid not in allowed_uids and not email_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is not authorized for this couple workspace.",
+        )
 
     return decoded
 

@@ -1,10 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only authenticated users can read/write directly; public/unauthenticated access is denied.
-    // The FastAPI backend accesses Firestore via Firebase Admin SDK and enforces couple UID rules.
+    // Deny all direct public and client-side access.
+    // The FastAPI backend accesses Firestore via Firebase Admin SDK (which bypasses these rules)
+    // and enforces ALLOWED_COUPLE_UIDS / ALLOWED_COUPLE_EMAILS server-side.
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if false;
     }
   }
 }

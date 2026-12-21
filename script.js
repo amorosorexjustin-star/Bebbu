@@ -7,15 +7,54 @@
 // =========================================================================
 
 /**
- * 1. Relationship Start Date
- * Set your anniversary / relationship start date here.
- * Format: new Date(YEAR, MONTH_INDEX, DAY)
- * Note: JavaScript months are 0-indexed:
- *   0 = Jan, 1 = Feb, 2 = Mar, 3 = Apr, 4 = May, 5 = Jun,
- *   6 = Jul, 7 = Aug, 8 = Sep, 9 = Oct, 10 = Nov, 11 = Dec
- * Example: October 1, 2023 -> new Date(2023, 9, 1)
+ * 1. Relationship Start Date (Anchored strictly to Philippine Time, Asia/Manila UTC+8)
+ * October 1, 2023 at 12:00 AM PHT
  */
-const START_DATE = new Date(2023, 9, 1);
+const MANILA_TIMEZONE = 'Asia/Manila';
+const START_DATE = new Date('2023-10-01T00:00:00+08:00');
+const MANILA_PARTS_FMT = new Intl.DateTimeFormat('en-US', {
+  timeZone: MANILA_TIMEZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+});
+
+function getManilaDateParts(date = new Date()) {
+  const map = {};
+  for (const part of MANILA_PARTS_FMT.formatToParts(date)) {
+    if (part.type !== 'literal') map[part.type] = Number(part.value);
+  }
+  const hour = map.hour === 24 ? 0 : (map.hour || 0);
+  return {
+    year: map.year,
+    month: map.month,
+    monthIndex: map.month - 1,
+    day: map.day,
+    hour,
+    minute: map.minute || 0,
+    second: map.second || 0
+  };
+}
+
+function formatManilaDateKey(date = new Date()) {
+  const p = getManilaDateParts(date);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+function formatManilaMonthKey(date = new Date()) {
+  const p = getManilaDateParts(date);
+  return `${p.year}-${String(p.month).padStart(2, '0')}`;
+}
+
+function getMsUntilNextManilaMidnight(now = new Date()) {
+  const p = getManilaDateParts(now);
+  const elapsedTodayMs = ((p.hour * 3600) + (p.minute * 60) + p.second) * 1000 + now.getMilliseconds();
+  return Math.max(1000, 86400000 - elapsedTodayMs + 2000);
+}
 
 /**
  * 2. Hero Photo Slideshow Images
@@ -61,24 +100,52 @@ function attachImageFallback(img, originalSrc) {
 document.addEventListener('DOMContentLoaded', () => {
 
   /* --------------------------------------------------------------------------
-     1. Dynamic Monthsarry Title & Navbar Branding
+     1. Automatic Date-Based Celebration Greeting Engine & Navbar Branding
      -------------------------------------------------------------------------- */
 
   /**
-   * Calculates total completed months between START_DATE and today's date.
+   * Returns the active Philippine Time date, honoring optional ?previewDate=YYYY-MM-DD for testing.
+   */
+  function getEffectiveDate() {
+    const raw = new URLSearchParams(window.location.search).get('previewDate');
+    if (raw) {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+      if (match) {
+        const y = Number(match[1]);
+        const m = Number(match[2]);
+        const d = Number(match[3]);
+        const check = new Date(Date.UTC(y, m - 1, d));
+        if (
+          check.getUTCFullYear() === y &&
+          check.getUTCMonth() === m - 1 &&
+          check.getUTCDate() === d
+        ) {
+          return new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00+08:00`);
+        }
+      }
+    }
+    return new Date();
+  }
+
+  function formatDateKey(date) {
+    return formatManilaDateKey(date);
+  }
+
+  /**
+   * Calculates total completed months between START_DATE and currentDate in Asia/Manila time.
    * Accurately takes day-of-month and month-end variations into account.
    */
-  function getCompletedMonths(startDate, currentDate = new Date()) {
-    const start = new Date(startDate);
-    const now = new Date(currentDate);
+  function getCompletedMonths(startDate, currentDate = getEffectiveDate()) {
+    const start = getManilaDateParts(new Date(startDate));
+    const now = getManilaDateParts(new Date(currentDate));
 
-    let months = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
+    let months = (now.year - start.year) * 12 + (now.monthIndex - start.monthIndex);
 
-    // If current day is before start day, the current month has not completed yet
-    if (now.getDate() < start.getDate()) {
-      const lastDayOfNowMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const isNowMonthEnd = now.getDate() === lastDayOfNowMonth;
-      const isStartDayExceedingMonthEnd = start.getDate() > lastDayOfNowMonth;
+    // If current PHT day is before start day, the current month has not completed yet
+    if (now.day < start.day) {
+      const lastDayOfNowMonth = new Date(Date.UTC(now.year, now.monthIndex + 1, 0)).getUTCDate();
+      const isNowMonthEnd = now.day === lastDayOfNowMonth;
+      const isStartDayExceedingMonthEnd = start.day > lastDayOfNowMonth;
 
       if (!(isNowMonthEnd && isStartDayExceedingMonthEnd)) {
         months--;
@@ -89,13 +156,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
-   * Formats a number with its proper English ordinal suffix (1st, 2nd, 3rd, 4th, 33rd...)
+   * Formats a number with its proper English ordinal suffix (1st, 2nd, 3rd, 4th, 38th, 39th, 41st...)
    */
-  function getOrdinalSuffix(n) {
+  function getOrdinal(n) {
     const remainder10 = n % 10;
     const remainder100 = n % 100;
 
-    // Numbers ending in 11, 12, 13 use 'th' (e.g. 11th, 12th, 13th, 111th, 112th)
     if (remainder100 >= 11 && remainder100 <= 13) {
       return `${n}th`;
     }
@@ -107,34 +173,107 @@ document.addEventListener('DOMContentLoaded', () => {
       default: return `${n}th`;
     }
   }
+  const getOrdinalSuffix = getOrdinal;
 
   /**
-   * Updates hero title, navbar text, badge, and document title dynamically.
+   * Priority rules for special dates:
+   * 1. Dec 24 -> Girlfriend's Birthday
+   * 2. May 13 -> My Birthday
+   * 3. Oct 1  -> Anniversary
+   * 4. 1st of other months & default -> Monthsarry
    */
-  function updateDynamicTitles() {
-    const completedMonths = getCompletedMonths(START_DATE);
-    const ordinalMonths = getOrdinalSuffix(completedMonths);
+  function getCelebrationGreeting(date = getEffectiveDate()) {
+    const nowParts = getManilaDateParts(date);
+    const startParts = getManilaDateParts(START_DATE);
+    const month = nowParts.monthIndex;
+    const day = nowParts.day;
 
-    // Navbar Logo Branding: "Happy [N]th Monthsarry Bebbu!"
-    const navLogo = document.getElementById('nav-logo');
-    if (navLogo) {
-      navLogo.innerHTML = `Happy ${ordinalMonths} <span>Monthsarry Bebbu!</span>`;
+    if (month === 11 && day === 24) {
+      return {
+        docTitle: 'Happy Birthday Bebbu!',
+        heroHtml: 'Happy <span class="gradient-text">Birthday</span> bebbu!',
+        badgeText: 'CELEBRATING MY FAVORITE PERSON',
+        footerText: 'Happy Birthday bebbu!'
+      };
     }
 
-    // Main <h1> Hero Title: "Happy [N]th monthsarry bebbu!"
+    if (month === 4 && day === 13) {
+      return {
+        docTitle: "It's My Birthday, Bebbu!",
+        heroHtml: 'Happy <span class="gradient-text">Birthday</span> to me!',
+        badgeText: 'ANOTHER YEAR LOVING YOU, BEBBU',
+        footerText: 'Happy Birthday to me!'
+      };
+    }
+
+    if (month === 9 && day === 1) {
+      const years = Math.max(1, nowParts.year - startParts.year);
+      const ordinalYears = getOrdinal(years);
+      return {
+        docTitle: `Happy ${ordinalYears} Anniversary Bebbu!`,
+        heroHtml: `Happy ${ordinalYears} <span class="gradient-text">Anniversary</span> bebbu!`,
+        badgeText: `${years} ${years === 1 ? 'YEAR' : 'YEARS'} OF ENDLESS LOVE`,
+        footerText: `Happy ${ordinalYears} Anniversary bebbu!`
+      };
+    }
+
+    const completedMonths = getCompletedMonths(START_DATE, date);
+    const ordinalMonths = getOrdinal(completedMonths);
+    return {
+      docTitle: `Happy ${ordinalMonths} Monthsarry Bebbu!`,
+      heroHtml: `Happy ${ordinalMonths} <span class="gradient-text">monthsarry</span> bebbu!`,
+      badgeText: `${completedMonths} ${completedMonths === 1 ? 'MONTH' : 'MONTHS'} OF ENDLESS LOVE`,
+      footerText: `Happy ${ordinalMonths} monthsarry bebbu!`
+    };
+  }
+
+  let lastGreetingDateKey = '';
+
+  /**
+   * Updates document title, hero headline, top badge pill, footer greeting,
+   * and dynamic month counts inside the letter template simultaneously.
+   * The navbar brand (#nav-logo) remains static ("Our Memories").
+   */
+  function updateDynamicTitles(date = getEffectiveDate()) {
+    const greeting = getCelebrationGreeting(date);
+    const completedMonths = getCompletedMonths(START_DATE, date);
+    const ordinalMonths = getOrdinal(completedMonths);
+    lastGreetingDateKey = formatDateKey(date);
+
     const heroTitle = document.getElementById('hero-title');
     if (heroTitle) {
-      heroTitle.innerHTML = `Happy ${ordinalMonths} <span class="gradient-text">monthsarry bebbu!</span>`;
+      heroTitle.innerHTML = greeting.heroHtml;
     }
 
-    // Hero Badge ("X Months of Endless Love")
     const badgeText = document.getElementById('hero-badge-text');
     if (badgeText) {
-      badgeText.textContent = `${completedMonths} Months of Endless Love`;
+      badgeText.textContent = greeting.badgeText;
     }
 
-    // Document Title
-    document.title = `Happy ${ordinalMonths} monthsarry bebbu!`;
+    const footerGreeting = document.getElementById('footer-greeting');
+    if (footerGreeting) {
+      footerGreeting.textContent = greeting.footerText;
+    }
+
+    const parts = getManilaDateParts(date);
+    document.body.classList.toggle('is-birthday', parts.monthIndex === 11 && parts.day === 24);
+
+    const letterOrdinalMonths = document.getElementById('letter-ordinal-months');
+    if (letterOrdinalMonths) {
+      letterOrdinalMonths.textContent = ordinalMonths;
+    }
+
+    const letterCountMonths = document.getElementById('letter-count-months');
+    if (letterCountMonths) {
+      letterCountMonths.textContent = String(completedMonths);
+    }
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', `A romantic single-page journey celebrating ${greeting.footerText}`);
+    }
+
+    document.title = greeting.docTitle;
   }
 
   updateDynamicTitles();
@@ -292,69 +431,77 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, { passive: true });
 
-  const observedRevealSet = new WeakSet();
+  const observedRevealMap = new WeakMap();
   let revealObserver = null;
+  let tallRevealObserver = null;
+
+  function applyRevealEntry(entry) {
+    const el = entry.target;
+    const isHero = Boolean(el.closest('#hero'));
+
+    if (isHero || entry.isIntersecting) {
+      el.classList.add('active', 'is-visible');
+      el.classList.remove('reveal-from-top', 'reveal-from-bottom', 'reveal-exit-top', 'reveal-exit-bottom');
+      return;
+    }
+
+    el.classList.remove('active', 'is-visible');
+    if (entry.boundingClientRect.top < 0) {
+      el.classList.add('reveal-from-top');
+      el.classList.remove('reveal-from-bottom');
+    } else {
+      el.classList.add('reveal-from-bottom');
+      el.classList.remove('reveal-from-top');
+    }
+  }
 
   if (!prefersReducedMotionReveal && 'IntersectionObserver' in window) {
     revealObserver = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        const el = entry.target;
-        const isHero = Boolean(el.closest('#hero'));
-        const isTall = el.offsetHeight > window.innerHeight * 0.85;
-
-        if (isHero || isTall) {
-          el.classList.add('active');
-          el.classList.remove('reveal-from-top', 'reveal-from-bottom', 'reveal-exit-top', 'reveal-exit-bottom');
-          return;
-        }
-
-        if (entry.isIntersecting) {
-          el.classList.add('active');
-          el.classList.remove('reveal-from-top', 'reveal-from-bottom', 'reveal-exit-top', 'reveal-exit-bottom');
-        } else {
-          el.classList.remove('active');
-          if (entry.boundingClientRect.top < 0) {
-            el.classList.add('reveal-from-top');
-            el.classList.remove('reveal-from-bottom');
-          } else {
-            el.classList.add('reveal-from-bottom');
-            el.classList.remove('reveal-from-top');
-          }
-        }
-      });
+      entries.forEach(applyRevealEntry);
     }, {
-      threshold: 0.05,
-      rootMargin: '0px 0px -10px 0px'
+      threshold: 0.12,
+      rootMargin: '0px 0px -8% 0px'
+    });
+
+    // Lower threshold for tall elements (e.g., calendar grid or birthday letter on phones)
+    // so they still animate bidirectionally without ever getting stuck invisible.
+    tallRevealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(applyRevealEntry);
+    }, {
+      threshold: 0.02,
+      rootMargin: '0px 0px -4% 0px'
     });
   }
 
   function observeReveals(root = document) {
     const elements = root.querySelectorAll('.reveal');
     elements.forEach(el => {
-      if (prefersReducedMotionReveal || !revealObserver) {
-        el.classList.add('active');
+      if (prefersReducedMotionReveal || !revealObserver || !tallRevealObserver) {
+        el.classList.add('active', 'is-visible');
         return;
       }
 
       const rect = el.getBoundingClientRect();
       const isHero = Boolean(el.closest('#hero'));
-      const isTall = el.offsetHeight > window.innerHeight * 0.85;
       const inView = rect.top < window.innerHeight && rect.bottom > 0;
 
-      if (isHero || isTall || inView) {
-        el.classList.add('active');
+      if (isHero || inView) {
+        el.classList.add('active', 'is-visible');
         el.classList.remove('reveal-from-top', 'reveal-from-bottom');
       } else if (rect.top < 0) {
-        el.classList.remove('active');
+        el.classList.remove('active', 'is-visible');
         el.classList.add('reveal-from-top');
       } else {
-        el.classList.remove('active');
+        el.classList.remove('active', 'is-visible');
         el.classList.add('reveal-from-bottom');
       }
 
-      if (!observedRevealSet.has(el)) {
-        observedRevealSet.add(el);
-        revealObserver.observe(el);
+      const targetObserver = el.offsetHeight > window.innerHeight * 0.85 ? tallRevealObserver : revealObserver;
+      const prevObserver = observedRevealMap.get(el);
+      if (prevObserver !== targetObserver) {
+        if (prevObserver) prevObserver.unobserve(el);
+        observedRevealMap.set(el, targetObserver);
+        targetObserver.observe(el);
       }
     });
   }
@@ -940,12 +1087,13 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastRenderedMonthKey = '';
 
   function buildDynamicMonths(memoriesList) {
-    const startYear = START_DATE.getFullYear(); // 2023
-    const startMonthIdx = START_DATE.getMonth(); // 9 (October)
+    const startParts = getManilaDateParts(START_DATE);
+    const startYear = startParts.year; // 2023
+    const startMonthIdx = startParts.monthIndex; // 9 (October)
 
-    const now = new Date();
-    let endYear = now.getFullYear();
-    let endMonthIdx = now.getMonth();
+    const nowParts = getManilaDateParts(new Date());
+    let endYear = nowParts.year;
+    let endMonthIdx = nowParts.monthIndex;
 
     memoriesList.forEach(mem => {
       if (!mem.memory_date) return;
@@ -970,14 +1118,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const result = [];
     for (let i = 0; i < totalMonths; i++) {
-      const d = new Date(startYear, startMonthIdx + i, 1);
-      const y = d.getFullYear();
-      const mIdx = d.getMonth();
+      const d = new Date(Date.UTC(startYear, startMonthIdx + i, 1));
+      const y = d.getUTCFullYear();
+      const mIdx = d.getUTCMonth();
       const id = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
       const monthNum = i + 1;
       const yearNum = Math.floor((monthNum - 1) / 12) + 1;
-      const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
-      const startDay = d.getDay();
+      const daysInMonth = new Date(Date.UTC(y, mIdx + 1, 0)).getUTCDate();
+      const startDay = d.getUTCDay();
       const photos = (byMonth[id] || []).slice().sort((a, b) => a.memory_date.localeCompare(b.memory_date));
 
       result.push({
@@ -1423,7 +1571,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Add Memory Modal Logic
   function openAddMemoryModal(prefillDate) {
     if (!addMemoryModal) return;
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = formatManilaDateKey(new Date());
     if (addMemoryDateInput) addMemoryDateInput.value = prefillDate || todayIso;
     if (addMemoryFilesInput) addMemoryFilesInput.value = '';
     if (addMemoryPreview) addMemoryPreview.innerHTML = '';
@@ -1507,8 +1655,7 @@ document.addEventListener('DOMContentLoaded', () => {
       initHeroSlideshow();
     }
 
-    const now = new Date();
-    lastRenderedMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    lastRenderedMonthKey = formatManilaMonthKey(new Date());
   }
 
   if (addMemoryForm) {
@@ -1770,21 +1917,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initDynamicCalendar();
 
-  // Auto-generate new month card at midnight on the 1st of every month & on tab focus
+  // Auto-update celebration greeting & calendar cards across midnight PHT (Asia/Manila), visibility change, and tab focus
   function checkMonthRollover() {
-    const now = new Date();
-    const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    if (lastRenderedMonthKey && key !== lastRenderedMonthKey) {
-      updateDynamicTitles();
+    const effective = getEffectiveDate();
+    const dateKey = formatDateKey(effective);
+    const monthKey = formatManilaMonthKey(new Date());
+
+    if (lastGreetingDateKey && dateKey !== lastGreetingDateKey) {
+      updateDynamicTitles(effective);
       updateMilestones();
+    }
+
+    if (lastRenderedMonthKey && monthKey !== lastRenderedMonthKey) {
       refreshCalendarAndGallery();
     }
   }
 
   function scheduleMidnightRollover() {
-    const now = new Date();
-    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
-    const msUntilMidnight = Math.max(1000, nextMidnight.getTime() - now.getTime());
+    const msUntilMidnight = getMsUntilNextManilaMidnight(new Date());
     setTimeout(() => {
       checkMonthRollover();
       scheduleMidnightRollover();
@@ -2223,7 +2373,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = new Date();
     const diffMs = Math.max(0, now - START_DATE);
     const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    const totalMonths = getCompletedMonths(START_DATE);
+    const totalMonths = getCompletedMonths(START_DATE, now);
 
     const milestoneDays = document.getElementById('milestone-days');
     if (milestoneDays) {
@@ -2288,6 +2438,16 @@ document.addEventListener('DOMContentLoaded', () => {
         "Just in case life gets noisy and you ever doubt it for even a single second: you are the greatest gift of my life.",
         "I love the way your eyes sparkle when you smile, your patient kindness, your gentle heart, and even your playful attitudes that always make me laugh.",
         "Loving you is the easiest and most natural thing I have ever done. You are my home, my best friend, my greatest adventure, and my forever. Never forget how irreplaceable you are to me."
+      ]
+    },
+    'birthday-favorite-year': {
+      title: 'Open when you want to know why this year with you was my favorite',
+      subtitle: 'December 24 • Birthday Edition',
+      tag: 'Birthday Edition',
+      photo: '',
+      photoCaption: '',
+      paragraphs: [
+        "Paste your personal birthday reflection here when you're ready..."
       ]
     }
   };
@@ -3307,16 +3467,33 @@ document.addEventListener('DOMContentLoaded', () => {
     let animRaf = null;
     let bloomStartTs = null;
     let hasBeenVisible = false;
+    let isLoopingFinite = false;
+    const FINITE_BLOOM_MS = 2200;
 
-    function startBloomAnimation() {
-      if (animRaf) cancelAnimationFrame(animRaf);
-      if (prefersReducedMotion) {
+    function startBloomAnimation(userInitiated = false) {
+      if (animRaf) {
+        cancelAnimationFrame(animRaf);
+        animRaf = null;
+      }
+      // Respect reduced motion on automatic scroll-triggered playback,
+      // but always honor an explicit user click on Replay Bloom / customizers once (no infinite loop).
+      if (prefersReducedMotion && !userInitiated) {
         renderFrame(3000);
         return;
       }
+
+      isLoopingFinite = prefersReducedMotion && userInitiated;
+      renderFrame(0); // Reset immediately so every click visibly replays from closed buds
       bloomStartTs = performance.now();
+
       const loop = (now) => {
         const elapsed = now - bloomStartTs;
+        if (isLoopingFinite && elapsed >= FINITE_BLOOM_MS) {
+          renderFrame(FINITE_BLOOM_MS);
+          animRaf = null;
+          isLoopingFinite = false;
+          return;
+        }
         renderFrame(elapsed);
         animRaf = requestAnimationFrame(loop);
       };
@@ -3328,6 +3505,7 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelAnimationFrame(animRaf);
         animRaf = null;
       }
+      isLoopingFinite = false;
       if (!prefersReducedMotion) {
         renderFrame(0);
       }
@@ -3351,7 +3529,7 @@ document.addEventListener('DOMContentLoaded', () => {
           state.tagNote = data.tag_note || 'For my Bebbu ♥';
           buildDomeLayout();
           syncControlButtons();
-          if (hasBeenVisible) startBloomAnimation();
+          if (hasBeenVisible) startBloomAnimation(false);
           else renderFrame(2600);
         }
       })
@@ -3374,11 +3552,11 @@ document.addEventListener('DOMContentLoaded', () => {
       let bouquetWasVisible = false;
       const bouquetObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.15) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.08) {
             if (!bouquetWasVisible) {
               bouquetWasVisible = true;
               hasBeenVisible = true;
-              startBloomAnimation();
+              startBloomAnimation(false);
             }
           } else if (!entry.isIntersecting || entry.intersectionRatio === 0) {
             if (bouquetWasVisible) {
@@ -3387,7 +3565,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }
         });
-      }, { threshold: [0, 0.15] });
+      }, { threshold: [0, 0.08], rootMargin: '0px 0px -8% 0px' });
 
       bouquetObserver.observe(section);
     }
@@ -3398,7 +3576,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.stemCount = Number(btn.getAttribute('data-stem-count')) || 12;
         buildDomeLayout();
         syncControlButtons();
-        startBloomAnimation();
+        startBloomAnimation(true);
       });
     });
 
@@ -3406,7 +3584,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click', () => {
         state.shadePreset = btn.getAttribute('data-shade-preset') || 'lavender-mix';
         syncControlButtons();
-        startBloomAnimation();
+        startBloomAnimation(true);
       });
     });
 
@@ -3429,7 +3607,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (replayBtn) {
       replayBtn.addEventListener('click', () => {
         buildDomeLayout();
-        startBloomAnimation();
+        startBloomAnimation(true);
+        if (statusMsg) {
+          statusMsg.textContent = 'Replaying bloom ✨';
+          setTimeout(() => {
+            if (statusMsg.textContent === 'Replaying bloom ✨') statusMsg.textContent = '';
+          }, 2300);
+        }
       });
     }
 
@@ -3471,5 +3655,334 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   initBouquetSection();
+
+  /* --------------------------------------------------------------------------
+     15. Birthday Lock Countdown, Voice Player, Candle Wish, Vouchers & PWA
+     -------------------------------------------------------------------------- */
+  function spawnBirthdaySparkles(originX, originY, count = 22) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const symbols = ['✨', '💛', '💜', '⭐', '🌸'];
+    const colors = ['#FDE047', '#FEF08A', '#C4B5FD', '#A78BFA', '#FFF5C2'];
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('span');
+      el.className = 'birthday-unlock-sparkle';
+      el.textContent = symbols[i % symbols.length];
+      el.style.color = colors[i % colors.length];
+      el.style.left = `${originX + (Math.random() - 0.5) * 140}px`;
+      el.style.top = `${originY + (Math.random() - 0.5) * 40}px`;
+      el.style.setProperty('--dx', `${(Math.random() - 0.5) * 240}px`);
+      el.style.setProperty('--dy', `${-100 - Math.random() * 190}px`);
+      el.style.setProperty('--rot', `${(Math.random() - 0.5) * 240}deg`);
+      el.style.setProperty('--dur', `${(1.3 + Math.random() * 0.9).toFixed(2)}s`);
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2300);
+    }
+  }
+
+  // 15a. Dec 24 Midnight (Asia/Manila) Countdown Lock & Unlock Celebration
+  function initBirthdayLock() {
+    const slot = document.getElementById('birthday-letter-slot');
+    const overlay = document.getElementById('birthday-lock-overlay');
+    const inner = document.getElementById('birthday-letter-inner');
+    const countdownEl = document.getElementById('birthday-countdown');
+    if (!slot || !overlay || !inner || !countdownEl) return;
+
+    const UNLOCK_TARGET_MS = Date.parse('2026-12-24T00:00:00+08:00');
+    const UNLOCK_FLAG_KEY = 'bebbu_bday_unlocked_2026';
+    const rawPreview = new URLSearchParams(window.location.search).get('previewDate');
+    const hasValidPreview = rawPreview && /^\d{4}-\d{2}-\d{2}$/.test(rawPreview.trim());
+    let wasLocked = false;
+    let celebrationPlayed = false;
+
+    function getClockMs() {
+      if (hasValidPreview) {
+        const eff = getManilaDateParts(getEffectiveDate());
+        const nowP = getManilaDateParts(new Date());
+        const iso = `${eff.year}-${String(eff.month).padStart(2, '0')}-${String(eff.day).padStart(2, '0')}T${String(nowP.hour).padStart(2, '0')}:${String(nowP.minute).padStart(2, '0')}:${String(nowP.second).padStart(2, '0')}+08:00`;
+        return Date.parse(iso);
+      }
+      return Date.now();
+    }
+
+    function celebrateUnlock() {
+      if (celebrationPlayed) return;
+      celebrationPlayed = true;
+      const rect = slot.getBoundingClientRect();
+      const ox = rect.width ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const oy = rect.height ? Math.max(80, Math.min(window.innerHeight - 100, rect.top + 80)) : window.innerHeight * 0.4;
+      spawnBirthdaySparkles(ox, oy, 26);
+    }
+
+    function tick() {
+      const remainingMs = UNLOCK_TARGET_MS - getClockMs();
+      if (remainingMs > 0) {
+        wasLocked = true;
+        slot.classList.add('is-locked');
+        overlay.classList.remove('hidden');
+        inner.setAttribute('aria-hidden', 'true');
+        inner.setAttribute('inert', '');
+
+        const totalSec = Math.floor(remainingMs / 1000);
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        countdownEl.textContent = `${pad(days)} : ${pad(hours)} : ${pad(mins)} : ${pad(secs)}`;
+      } else {
+        slot.classList.remove('is-locked');
+        overlay.classList.add('hidden');
+        inner.removeAttribute('aria-hidden');
+        inner.removeAttribute('inert');
+        if (wasLocked) {
+          wasLocked = false;
+          try { localStorage.setItem(UNLOCK_FLAG_KEY, '1'); } catch { /* ignore */ }
+          celebrateUnlock();
+        } else if (hasValidPreview) {
+          celebrateUnlock();
+        } else {
+          try {
+            if (!localStorage.getItem(UNLOCK_FLAG_KEY)) {
+              localStorage.setItem(UNLOCK_FLAG_KEY, '1');
+              celebrateUnlock();
+            }
+          } catch { /* ignore */ }
+        }
+      }
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  initBirthdayLock();
+
+  // 15b. Voice Message Player with Automatic "Perfect" Music Ducking
+  function initBirthdayVoicePlayer() {
+    // Flip to true once you place the real recording at assets/audio/birthday-message.mp3
+    // (keeps page console completely free of 404 errors before the file is uploaded).
+    const BIRTHDAY_VOICE_AVAILABLE = false;
+    const btn = document.getElementById('bday-voice-btn');
+    const icon = document.getElementById('bday-voice-icon');
+    const progress = document.getElementById('bday-voice-progress');
+    const timeEl = document.getElementById('bday-voice-time');
+    const statusEl = document.getElementById('bday-voice-status');
+    const audio = document.getElementById('birthday-voice-audio');
+    if (!btn || !progress || !timeEl || !statusEl || !audio) return;
+
+    let pausedMusicForVoice = false;
+
+    const fmt = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, '0')}`;
+    };
+
+    const setUnavailable = () => {
+      btn.disabled = true;
+      progress.disabled = true;
+      if (icon) icon.textContent = '▶';
+      timeEl.textContent = '0:00 / 0:00';
+      statusEl.textContent = 'Voice message coming soon';
+    };
+
+    if (!BIRTHDAY_VOICE_AVAILABLE) {
+      setUnavailable();
+      return;
+    }
+
+    audio.src = audio.getAttribute('data-src') || 'assets/audio/birthday-message.mp3';
+    audio.addEventListener('error', setUnavailable);
+    audio.addEventListener('loadedmetadata', () => {
+      btn.disabled = false;
+      progress.disabled = false;
+      statusEl.textContent = 'Ready to play';
+      timeEl.textContent = `0:00 / ${fmt(audio.duration)}`;
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      progress.value = String((audio.currentTime / audio.duration) * 100);
+      timeEl.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+    });
+
+    const restoreBackgroundMusic = () => {
+      if (pausedMusicForVoice && !isPlayingMusic) {
+        pausedMusicForVoice = false;
+        toggleMusic();
+      }
+      if (icon) icon.textContent = '▶';
+      btn.setAttribute('aria-label', 'Play birthday voice message');
+    };
+
+    audio.addEventListener('pause', restoreBackgroundMusic);
+    audio.addEventListener('ended', () => {
+      progress.value = '0';
+      restoreBackgroundMusic();
+      statusEl.textContent = 'Replay anytime';
+    });
+
+    btn.addEventListener('click', () => {
+      if (audio.paused) {
+        if (isPlayingMusic) {
+          pausedMusicForVoice = true;
+          toggleMusic();
+        }
+        audio.play().then(() => {
+          if (icon) icon.textContent = '❚❚';
+          btn.setAttribute('aria-label', 'Pause birthday voice message');
+          statusEl.textContent = 'Playing voice message...';
+        }).catch(setUnavailable);
+      } else {
+        audio.pause();
+        statusEl.textContent = 'Paused';
+      }
+    });
+
+    progress.addEventListener('input', () => {
+      if (audio.duration) {
+        audio.currentTime = (Number(progress.value) / 100) * audio.duration;
+      }
+    });
+  }
+
+  initBirthdayVoicePlayer();
+
+  // 15c. Interactive Birthday Cake / Make-a-Wish Candle
+  function initBirthdayCandleWish() {
+    const candleBtn = document.getElementById('wish-candle-btn');
+    const wishMsg = document.getElementById('wish-message');
+    const relightBtn = document.getElementById('wish-relight-btn');
+    if (!candleBtn || !wishMsg || !relightBtn) return;
+
+    const DEFAULT_PROMPT = 'Close your eyes, think of your sweetest dream, and tap the flame.';
+    const WISH_SAVED_MSG = 'Wish saved in the stars for you, bebbu.';
+
+    candleBtn.addEventListener('click', () => {
+      if (candleBtn.classList.contains('is-blown')) return;
+      candleBtn.classList.add('is-blown');
+      candleBtn.setAttribute('aria-pressed', 'true');
+      wishMsg.textContent = WISH_SAVED_MSG;
+      relightBtn.classList.remove('hidden');
+
+      const rect = candleBtn.getBoundingClientRect();
+      spawnBirthdaySparkles(rect.left + rect.width / 2, rect.top + 28, 18);
+    });
+
+    relightBtn.addEventListener('click', () => {
+      candleBtn.classList.remove('is-blown');
+      candleBtn.setAttribute('aria-pressed', 'false');
+      wishMsg.textContent = DEFAULT_PROMPT;
+      relightBtn.classList.add('hidden');
+      candleBtn.focus();
+    });
+  }
+
+  initBirthdayCandleWish();
+
+  // 15d. Digital Birthday Vouchers (persisted under single Firestore-ready localStorage key)
+  function initBirthdayVouchers() {
+    const STORAGE_KEY = 'bebbu_birthday_vouchers_2026';
+    const cards = document.querySelectorAll('.voucher-card[data-voucher-id]');
+    if (!cards.length) return;
+
+    function loadState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (parsed && typeof parsed === 'object' && parsed.vouchers && typeof parsed.vouchers === 'object') {
+          return parsed;
+        }
+      } catch { /* ignore */ }
+      return { vouchers: {}, updatedAt: null };
+    }
+
+    function saveState(data) {
+      data.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch { /* ignore */ }
+    }
+
+    const state = loadState();
+
+    function syncCard(card) {
+      const id = card.getAttribute('data-voucher-id');
+      const claimed = Boolean(state.vouchers[id]?.claimed);
+      card.classList.toggle('is-claimed', claimed);
+      card.setAttribute('aria-pressed', String(claimed));
+      const badge = card.querySelector('.voucher-status');
+      if (badge) {
+        badge.textContent = claimed ? '✓ Claimed!' : 'Tap to claim';
+      }
+    }
+
+    cards.forEach((card) => {
+      syncCard(card);
+      card.addEventListener('click', () => {
+        const id = card.getAttribute('data-voucher-id');
+        const nextClaimed = !Boolean(state.vouchers[id]?.claimed);
+        if (nextClaimed) {
+          state.vouchers[id] = { claimed: true, claimedAt: new Date().toISOString() };
+          const rect = card.getBoundingClientRect();
+          spawnBirthdaySparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 10);
+        } else {
+          delete state.vouchers[id];
+        }
+        saveState(state);
+        syncCard(card);
+      });
+    });
+  }
+
+  initBirthdayVouchers();
+
+  // 15e. PWA Service Worker Registration & Install App Prompt (Android Chrome + iOS Safari)
+  function initPwaInstall() {
+    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || isLocalhost)) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* ignore registration failures */ });
+      });
+    }
+
+    const installBtn = document.getElementById('pwa-install-btn');
+    const iosHint = document.getElementById('pwa-ios-hint');
+    if (!installBtn || !iosHint) return;
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone) return;
+
+    let deferredPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.remove('hidden');
+      iosHint.classList.add('hidden');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      try { await deferredPrompt.userChoice; } catch { /* ignore */ }
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      installBtn.classList.add('hidden');
+      iosHint.classList.add('hidden');
+    });
+
+    const ua = window.navigator.userAgent || '';
+    const isIosSafari = /iPhone|iPad|iPod/i.test(ua) && /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS/i.test(ua);
+    if (isIosSafari) {
+      iosHint.classList.remove('hidden');
+    }
+  }
+
+  initPwaInstall();
 
 });

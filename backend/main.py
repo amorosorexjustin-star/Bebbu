@@ -36,7 +36,7 @@ from schemas import (
     BouquetSettingsUpdate,
 )
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 app = FastAPI(title="Bebbu Anniversary API", version="2.0.0")
 

@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 from firebase_client import get_bucket, get_db
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT_DIR / "public" / "assets"

@@ -4,8 +4,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Happy 33rd monthsarry bebbu!</title>
-  <meta name="description" content="A romantic single-page journey celebrating Happy 33rd monthsarry bebbu!">
+  <title>Happy Monthsarry Bebbu!</title>
+  <meta name="description" content="A romantic single-page journey celebrating our love, milestones, and memories together!">
+
+  <!-- PWA Manifest & Theme / iOS Install Tags -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#C4B5FD">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Bebbu">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 
   <!-- Favicon / Touch Icon -->
   <link rel="icon"
@@ -28,9 +36,7 @@
   <!-- Navigation Header -->
   <header class="header" id="navbar">
     <div class="nav-container">
-      <a href="#hero" class="nav-logo" id="nav-logo">
-        Happy 33rd <span>Monthsarry Bebbu!</span>
-      </a>
+      <a href="#hero" class="nav-logo" id="nav-logo" style="color: #240B4C;">Our Memories</a>
 
       <nav aria-label="Primary">
         <ul class="nav-links">
@@ -84,11 +90,11 @@
         <path
           d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
       </svg>
-      <span id="hero-badge-text">33 Months of Endless Love</span>
+      <span id="hero-badge-text">Endless Love</span>
     </div>
 
     <h1 class="hero-title hero-enter" id="hero-title">
-      Happy 33rd <span class="gradient-text">monthsarry bebbu!</span>
+      Happy <span class="gradient-text">monthsarry</span> bebbu!
     </h1>
 
     <p class="hero-subtitle hero-enter">
@@ -111,15 +117,15 @@
     <!-- Live Anniversary Counter Widget -->
     <div class="hero-timer-container hero-enter" id="timer-container">
       <div class="timer-box">
-        <span class="timer-value" id="days-count">1095</span>
+        <span class="timer-value" id="days-count">--</span>
         <span class="timer-label">Days</span>
       </div>
       <div class="timer-box">
-        <span class="timer-value" id="hours-count">26280</span>
+        <span class="timer-value" id="hours-count">--</span>
         <span class="timer-label">Hours</span>
       </div>
       <div class="timer-box">
-        <span class="timer-value" id="minutes-count">1576800</span>
+        <span class="timer-value" id="minutes-count">--</span>
         <span class="timer-label">Minutes</span>
       </div>
       <div class="timer-box">
@@ -177,6 +183,125 @@
 
     <!-- Year Filter Tabs (dynamically populated by JavaScript) -->
     <div class="gallery-filters reveal delay-1" id="gallery-filters"></div>
+
+    <!-- Dedicated Birthday Letter Slot (December 24) -->
+    <article class="birthday-letter-slot reveal delay-1" id="birthday-letter-slot" aria-labelledby="birthday-letter-title">
+      <!-- Midnight Countdown Lock Overlay (hidden on/after Dec 24, 12:00 AM PHT) -->
+      <div class="birthday-lock-overlay hidden" id="birthday-lock-overlay" role="status" aria-live="polite">
+        <div class="birthday-lock-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="3"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <p class="birthday-lock-label">Unlocks on your birthday • December 24</p>
+        <div class="birthday-countdown tabular-nums" id="birthday-countdown" aria-label="Countdown to December 24 midnight Philippine Time">00 : 00 : 00 : 00</div>
+        <span class="birthday-countdown-units" aria-hidden="true"><span>DD</span><span>HH</span><span>MM</span><span>SS</span></span>
+      </div>
+
+      <div class="birthday-letter-inner" id="birthday-letter-inner">
+        <div class="birthday-letter-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+          <span>DECEMBER 24 • BIRTHDAY LETTER</span>
+        </div>
+        <h3 class="birthday-letter-title" id="birthday-letter-title">Bebbu's Birthday Letter</h3>
+
+        <!-- Voice Message Player (swappable assets/audio/birthday-message.mp3) -->
+        <div class="birthday-voice-player" id="birthday-voice-player" aria-label="Birthday voice message player">
+          <button type="button" class="bday-voice-btn" id="bday-voice-btn" aria-label="Play birthday voice message" disabled>
+            <span id="bday-voice-icon" aria-hidden="true">▶</span>
+          </button>
+          <div class="bday-voice-track-wrap">
+            <div class="bday-voice-meta">
+              <span class="bday-voice-title">Voice Message</span>
+              <span class="bday-voice-time tabular-nums" id="bday-voice-time">0:00 / 0:00</span>
+            </div>
+            <input type="range" class="bday-voice-progress" id="bday-voice-progress" min="0" max="100" value="0" step="0.1" aria-label="Voice message progress" disabled>
+            <span class="bday-voice-status" id="bday-voice-status" aria-live="polite">Voice message coming soon</span>
+          </div>
+          <audio id="birthday-voice-audio" preload="metadata" data-src="assets/audio/birthday-message.mp3"></audio>
+        </div>
+
+        <!-- Birthday Letter Content -->
+        <div class="birthday-letter-content" id="birthday-letter-content">
+          <p class="birthday-letter-greeting">Happy 22nd birthday, bebbu!</p>
+          <p>I wish you nothing but the best, and I really hope my gift makes you smile today. I just want you to know how genuinely happy I am that we met—you still manage to make me smile every single day. To be honest, I can't even find the right words for this letter because you mean so many things to me all at once: you're my girlfriend, my best friend, my wife, and especially my favorite enemy, haha. All jokes aside, I hope every single one of your wishes comes true. I believe in you so much and in everything you're capable of doing. I built this website and app for us so we'll always have a place to keep our memories together for all the years ahead—and hold onto them forever.</p>
+          <p>I hope you know how proud I am of you—not only for everything you do, but for the kind of person you are. Thank you for being patient with me, for sticking by me through the stressful days, and for loving me in a way that makes me want to be better every day. Being with you has taught me what real comfort feels like.</p>
+          <p>For your birthday this year, I just want you to feel genuinely celebrated, rested, and loved. I wish you peace when life gets loud, good health, every dream you've been quietly working toward, and more reasons to smile than you can count. And wherever this next year takes you, I'll be right here beside you—cheering for you, annoying you a little, and loving you through all of it.</p>
+          <p>Happy birthday again, my bebbu. Thank you for being my home. I love you so much.</p>
+          <p class="birthday-letter-signature">Always yours,<br><strong>Justin</strong></p>
+        </div>
+      </div>
+    </article>
+
+    <!-- Interactive Birthday Cake / Make-a-Wish Card -->
+    <div class="birthday-wish-card reveal delay-1" id="birthday-wish-card" aria-labelledby="wish-card-title">
+      <div class="birthday-letter-badge wish-badge">
+        <span>✨ MAKE A WISH</span>
+      </div>
+      <h3 class="birthday-wish-title" id="wish-card-title">Tap the Candle to Make a Birthday Wish</h3>
+      <div class="wish-stage" id="wish-stage">
+        <button type="button" class="wish-candle-btn" id="wish-candle-btn" aria-label="Blow out birthday candle" aria-pressed="false">
+          <div class="cake-scene" aria-hidden="true">
+            <div class="wish-sparkles" id="wish-sparkles"></div>
+            <div class="candle-wrap">
+              <span class="candle-flame" id="candle-flame"></span>
+              <span class="candle-smoke" id="candle-smoke"></span>
+              <span class="candle-wick"></span>
+              <span class="candle-body"></span>
+            </div>
+            <div class="cake-frosting-top"></div>
+            <div class="cake-layer cake-layer-top"></div>
+            <div class="cake-layer cake-layer-bottom"></div>
+            <div class="cake-plate"></div>
+          </div>
+        </button>
+      </div>
+      <p class="wish-message" id="wish-message" aria-live="polite">Close your eyes, think of your sweetest dream, and tap the flame.</p>
+      <button type="button" class="wish-relight-btn hidden" id="wish-relight-btn">Relight Candle</button>
+    </div>
+
+    <!-- Digital Birthday Vouchers (Tap to Claim & Saved State) -->
+    <div class="birthday-vouchers-wrap reveal delay-1" id="birthday-vouchers" aria-labelledby="vouchers-title">
+      <div class="vouchers-header">
+        <span class="vouchers-eyebrow">Tap Any Voucher to Claim</span>
+        <h3 class="vouchers-title" id="vouchers-title">Birthday Vouchers For Bebbu</h3>
+      </div>
+      <div class="vouchers-grid" id="vouchers-grid">
+        <button type="button" class="voucher-card" data-voucher-id="movie-night" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">🎬</span>
+          <span class="voucher-name">Movie Night of Your Choice</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+        <button type="button" class="voucher-card" data-voucher-id="milk-tea-ice-cream" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">🧋</span>
+          <span class="voucher-name">Milk Tea / Ice Cream Date</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+        <button type="button" class="voucher-card" data-voucher-id="back-massage" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">💆</span>
+          <span class="voucher-name">Free Back Massage</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+        <button type="button" class="voucher-card" data-voucher-id="spontaneous-date" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">🌷</span>
+          <span class="voucher-name">One Spontaneous Date</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+        <button type="button" class="voucher-card" data-voucher-id="treat-delivery" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">🥐</span>
+          <span class="voucher-name">Breakfast / Treat Delivery</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+        <button type="button" class="voucher-card" data-voucher-id="you-win-pass" aria-pressed="false">
+          <span class="voucher-icon" aria-hidden="true">👑</span>
+          <span class="voucher-name">No-Arguments "You Win" Pass</span>
+          <span class="voucher-status">Tap to claim</span>
+        </button>
+      </div>
+    </div>
 
     <!-- Interactive Calendar Container -->
     <div class="calendar-grid-wrapper reveal delay-2" id="calendar-view-container">
@@ -345,7 +470,7 @@
             appreciation for you.
             We may have a lot of fights, and i may have been avoiding you, but I want you to know that I love you very
             much and I miss you
-            I made this website to appreciate you, and our 33rd Monthsarry, I may not have been great, I may have made
+            I made this website to appreciate you, and our <span id="letter-ordinal-months" class="tabular-nums">current</span> Monthsarry, I may not have been great, I may have made
             you suffer at the Moments
             But I hope you know that it was never my intention to hurt you, and I'm so sorry for everything. I want you
             to know that even though
@@ -368,7 +493,7 @@
             it.
           </p>
 
-          <p> Cheers for us to reach 33 months, and a lifetime of love, adventure, and happiness ahead of us.
+          <p> Cheers for us to reach <span id="letter-count-months" class="tabular-nums">every</span> months, and a lifetime of love, adventure, and happiness ahead of us.
           </p>
         </div>
 
@@ -402,7 +527,7 @@
             <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </div>
-        <div class="milestone-value" id="milestone-days">1,133</div>
+        <div class="milestone-value" id="milestone-days">--</div>
         <div class="milestone-label">Days Together</div>
         <p class="milestone-caption">Every single sunrise by your side</p>
       </div>
@@ -416,7 +541,7 @@
             <line x1="3" y1="10" x2="21" y2="10"></line>
           </svg>
         </div>
-        <div class="milestone-value" id="milestone-months">33</div>
+        <div class="milestone-value" id="milestone-months">--</div>
         <div class="milestone-label">Months Celebrated</div>
         <p class="milestone-caption">Milestones woven with endless love</p>
       </div>
@@ -529,6 +654,25 @@
         <p class="openwhen-card-desc">A reminder of all the million reasons why you are the most precious person to me.</p>
         <div class="openwhen-card-action">
           <span>Read letter</span>
+          <span class="arrow">→</span>
+        </div>
+      </article>
+
+      <!-- Note 5: Special Birthday Envelope -->
+      <article class="openwhen-card openwhen-card-birthday" data-note-id="birthday-favorite-year" tabindex="0" role="button"
+        aria-label="Open note: When you want to know why this year with you was my favorite">
+        <div class="envelope-top-accent birthday-envelope-accent"></div>
+        <div class="envelope-seal birthday-envelope-seal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+        <span class="openwhen-tag birthday-openwhen-tag">December 24 • Birthday Edition</span>
+        <h3 class="openwhen-card-title">Open when you want to know why this year with you was my favorite</h3>
+        <p class="openwhen-card-desc">A special sealed birthday note saved just for you.</p>
+        <div class="openwhen-card-action">
+          <span>Open birthday note</span>
           <span class="arrow">→</span>
         </div>
       </article>
@@ -713,7 +857,11 @@
   <!-- Footer -->
   <footer class="footer reveal">
     <button type="button" class="footer-heart-btn" id="heart-burst-btn" title="Send a Heart!" aria-label="Send a heart burst">💖</button>
-    <p class="footer-text">Made with endless love • Happy 33rd monthsarry bebbu!</p>
+    <p class="footer-text">Made with endless love • <span id="footer-greeting">Happy monthsarry bebbu!</span></p>
+    <div class="pwa-install-wrap" id="pwa-install-wrap">
+      <button type="button" class="pwa-install-btn hidden" id="pwa-install-btn">📲 Install App</button>
+      <p class="pwa-ios-hint hidden" id="pwa-ios-hint">Install on iPhone: tap Share → Add to Home Screen</p>
+    </div>
   </footer>
 
   <!-- EXIF Metadata Parser & Main JavaScript File -->
