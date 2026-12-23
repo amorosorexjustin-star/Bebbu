@@ -135,6 +135,12 @@ document.addEventListener('DOMContentLoaded', () => {
    * Calculates total completed months between START_DATE and currentDate in Asia/Manila time.
    * Accurately takes day-of-month and month-end variations into account.
    */
+  function getInclusiveMonthsCount(startDate, currentDate = getEffectiveDate()) {
+    const start = getManilaDateParts(new Date(startDate));
+    const now = getManilaDateParts(new Date(currentDate));
+    return Math.max(1, (now.year - start.year) * 12 + (now.monthIndex - start.monthIndex) + 1);
+  }
+
   function getCompletedMonths(startDate, currentDate = getEffectiveDate()) {
     const start = getManilaDateParts(new Date(startDate));
     const now = getManilaDateParts(new Date(currentDate));
@@ -217,13 +223,13 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
 
-    const completedMonths = getCompletedMonths(START_DATE, date);
-    const ordinalMonths = getOrdinal(completedMonths);
+    const inclusiveMonths = getInclusiveMonthsCount(START_DATE, date);
+    const ordinalMonths = getOrdinal(inclusiveMonths);
     return {
-      docTitle: `Happy ${ordinalMonths} Monthsarry Bebbu!`,
-      heroHtml: `Happy ${ordinalMonths} <span class="gradient-text">monthsarry</span> bebbu!`,
-      badgeText: `${completedMonths} ${completedMonths === 1 ? 'MONTH' : 'MONTHS'} OF ENDLESS LOVE`,
-      footerText: `Happy ${ordinalMonths} monthsarry bebbu!`
+      docTitle: `Happy ${ordinalMonths} Monthsary Bebbu!`,
+      heroHtml: `Happy ${ordinalMonths} <span class="gradient-text">monthsary</span> bebbu!`,
+      badgeText: `${inclusiveMonths} ${inclusiveMonths === 1 ? 'MONTH' : 'MONTHS'} OF ENDLESS LOVE`,
+      footerText: `Happy ${ordinalMonths} monthsary bebbu!`
     };
   }
 
@@ -236,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   function updateDynamicTitles(date = getEffectiveDate()) {
     const greeting = getCelebrationGreeting(date);
-    const completedMonths = getCompletedMonths(START_DATE, date);
+    const completedMonths = getInclusiveMonthsCount(START_DATE, date);
     const ordinalMonths = getOrdinal(completedMonths);
     lastGreetingDateKey = formatDateKey(date);
 
@@ -1372,7 +1378,7 @@ document.addEventListener('DOMContentLoaded', () => {
     filteredMonths.forEach((m, idx) => {
       const card = document.createElement('div');
       card.className = 'month-calendar-card reveal';
-      card.style.setProperty('--reveal-delay', `${Math.min((idx % 5) * 40, 200)}ms`);
+      card.style.setProperty('--reveal-delay', `${(idx % 3) * 60}ms`);
 
       const memoryDaysMap = {};
       m.photos.forEach(p => {
@@ -1496,7 +1502,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentIndex = allFlattenedPhotos.findIndex(item => item.id === p.id || (item.title === p.title && item.src === p.src));
         const card = document.createElement('div');
         card.className = 'memory-card reveal';
-        card.style.setProperty('--reveal-delay', `${Math.min((cardIdx % 5) * 40, 200)}ms`);
+        card.style.setProperty('--reveal-delay', `${(cardIdx % 3) * 60}ms`);
         cardIdx++;
         card.setAttribute('data-category', m.yearCategory);
 
@@ -1551,8 +1557,14 @@ document.addEventListener('DOMContentLoaded', () => {
       ? `${monthObj.monthName} ${filterDay}, ${monthObj.year}`
       : `${monthObj.monthName} ${monthObj.year} Photo Album`;
 
+    if (albumAddPhotoBtn) {
+      albumAddPhotoBtn.textContent = filterDay !== null ? '+ Add Photo to This Date' : '+ Add Photo';
+    }
+
     if (photosToShow.length === 0) {
-      albumSubtitle.textContent = `No photos recorded yet for ${monthObj.monthName} ${monthObj.year}. Click "+ Add Photo to This Date" to add one!`;
+      albumSubtitle.textContent = filterDay !== null
+        ? `No photos recorded yet for ${monthObj.monthName} ${filterDay}, ${monthObj.year}. Click "+ Add Photo to This Date" to add one!`
+        : `No photos recorded yet for ${monthObj.monthName} ${monthObj.year}. Click "+ Add Photo" to add one!`;
     } else {
       albumSubtitle.textContent = `Showing ${photosToShow.length} captured moment${photosToShow.length > 1 ? 's' : ''}. Click any picture to view full-screen lightbox.`;
     }
