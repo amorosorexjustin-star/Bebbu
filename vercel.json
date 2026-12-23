@@ -9,6 +9,7 @@
   },
   "routes": [
     { "src": "^/(.*)$", "headers": { "X-Robots-Tag": "noindex, nofollow" }, "continue": true },
+    { "src": "^/sw\\.js$", "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" }, "continue": true },
     { "src": "^/backend(?:/.*)?$", "status": 404 },
     { "src": "^/requirements\\.txt$", "status": 404 },
     { "src": "^/firebase\\.json$", "status": 404 },

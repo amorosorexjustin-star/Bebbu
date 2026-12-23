@@ -4798,8 +4798,27 @@ document.addEventListener('DOMContentLoaded', () => {
   function initPwaInstall() {
     const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || isLocalhost)) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let isReloadingForSw = false;
+
+      // Reload once (never loop) when a newer Service Worker takes over from an existing one
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || isReloadingForSw) return;
+        isReloadingForSw = true;
+        window.location.reload();
+      });
+
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => { /* ignore registration failures */ });
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+          .then((registration) => {
+            registration.update().catch(() => { /* ignore offline update check */ });
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                registration.update().catch(() => { /* ignore offline update check */ });
+              }
+            });
+          })
+          .catch(() => { /* ignore registration failures */ });
       });
     }
 

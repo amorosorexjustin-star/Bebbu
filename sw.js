@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bebbu-shell-v1';
+const CACHE_NAME = 'bebbu-v2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -31,14 +31,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never cache Firestore, Firebase, or backend API requests (network-only/first without stale cache)
-  const isApiOrFirestore =
+  // Never cache Service Worker itself, Firestore, Firebase, or backend API requests
+  const isBypassed =
+    url.pathname === '/sw.js' ||
     url.pathname.startsWith('/api/') ||
     url.hostname.includes('firestore.googleapis.com') ||
+    url.hostname.includes('firebasestorage.googleapis.com') ||
     url.hostname.includes('firebaseio.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com');
 
-  if (isApiOrFirestore) {
+  if (isBypassed) {
     event.respondWith(fetch(req));
     return;
   }
@@ -64,7 +66,13 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+        .catch(() => caches.match(req).then((hit) => {
+          if (hit) return hit;
+          if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
+            return caches.match('./index.html');
+          }
+          return Response.error();
+        }))
     );
     return;
   }
