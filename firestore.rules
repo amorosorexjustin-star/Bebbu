@@ -34,6 +34,17 @@ service cloud.firestore {
       allow delete: if true;
     }
 
+    // Shared Virtual Hug counter: strictly atomic +1 increments only.
+    match /site_stats/virtual_hugs {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count == 1;
+      allow update: if request.resource.data.keys().hasOnly(['count'])
+        && resource.data.count is int
+        && request.resource.data.count == resource.data.count + 1;
+      allow delete: if false;
+    }
+
     // All other collections remain locked to backend Admin SDK only.
     match /{document=**} {
       allow read, write: if false;

@@ -4230,3 +4230,347 @@ body.is-birthday .birthday-wish-card {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   19. Mobile Bottom Tab Bar, Ambient Bokeh, Polaroids, Hug Badge & Unwrap Gift
+   ========================================================================== */
+
+/* 19a. Ambient Pastel Bokeh Depth Layer */
+.ambient-bokeh {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.bokeh-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(48px);
+  opacity: 0.48;
+  will-change: transform;
+}
+
+.bokeh-orb-1 {
+  width: 320px;
+  height: 320px;
+  top: 8%;
+  left: -80px;
+  background: radial-gradient(circle, rgba(216, 180, 254, 0.85), rgba(196, 181, 253, 0));
+  animation: bokehFloat 22s ease-in-out infinite alternate;
+}
+
+.bokeh-orb-2 {
+  width: 280px;
+  height: 280px;
+  top: 26%;
+  right: -70px;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.68), rgba(253, 224, 71, 0));
+  animation: bokehFloat 26s ease-in-out infinite alternate-reverse;
+}
+
+.bokeh-orb-3 {
+  width: 360px;
+  height: 360px;
+  bottom: 10%;
+  left: 14%;
+  background: radial-gradient(circle, rgba(196, 181, 253, 0.72), rgba(233, 213, 255, 0));
+  animation: bokehFloat 28s ease-in-out infinite alternate;
+}
+
+.bokeh-orb-4 {
+  width: 240px;
+  height: 240px;
+  bottom: 24%;
+  right: 12%;
+  background: radial-gradient(circle, rgba(255, 245, 194, 0.75), rgba(254, 249, 195, 0));
+  animation: bokehFloat 20s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes bokehFloat {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(26px, -22px, 0) scale(1.08);
+  }
+}
+
+/* 19b. Specular Top Glass Sheen & Springy Micro-Interactions */
+.milestone-card,
+.reason-card,
+.month-calendar-card,
+.memory-card,
+.openwhen-card,
+.letter-envelope,
+.hero-timer-container,
+.bouquet-card,
+.birthday-letter-slot {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 16px 40px rgba(76, 29, 149, 0.12);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.milestone-card:hover,
+.reason-card:hover,
+.openwhen-card:hover,
+.bouquet-option-btn:hover,
+.bouquet-action-btn:hover,
+.virtual-hug-btn:hover {
+  transform: translateY(-2px);
+}
+
+.openwhen-card:active,
+.bouquet-option-btn:active,
+.bouquet-action-btn:active,
+.virtual-hug-btn:active,
+.bottom-nav-tab:active {
+  transform: scale(0.97);
+}
+
+/* 19c. Soft Pastel-Cream Polaroid Frames & Swipeable Lightbox Transition */
+.album-photo-card,
+.memory-card {
+  background: #FFFDF7;
+  padding: 10px 10px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 12px 30px rgba(76, 29, 149, 0.13);
+}
+
+.album-photo-card:hover,
+.memory-card:hover {
+  transform: translateY(-4px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 18px 36px rgba(76, 29, 149, 0.18);
+}
+
+.album-photo-img-wrapper,
+.memory-img-wrapper {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.album-photo-details,
+.memory-content {
+  padding: 0.75rem 0.25rem 0.15rem;
+}
+
+.album-photo-title,
+.memory-title {
+  font-family: var(--font-heading);
+  color: #2E1D57;
+}
+
+.lightbox-modal {
+  background: rgba(46, 30, 82, 0.86);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.lightbox-modal .lightbox-img-container {
+  transform: scale(0.94);
+  opacity: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+.lightbox-modal.active .lightbox-img-container {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.lightbox-img {
+  transition: opacity 0.18s ease, transform 0.22s ease;
+}
+
+.lightbox-img.is-swapping {
+  opacity: 0.25;
+}
+
+/* 19d. Download PNG Bouquet Button & Hug Count Pill */
+.bouquet-download-btn {
+  background: rgba(237, 229, 255, 0.92);
+  color: #3D2B63;
+  border-color: rgba(123, 94, 196, 0.32);
+}
+
+.bouquet-download-btn:hover {
+  background: #DFD0FF;
+}
+
+.hug-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: rgba(46, 16, 101, 0.12);
+  color: #2E1065;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* 19e. Native-Style Mobile Bottom Tab Bar (<= 768px only) */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.45rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom));
+    background: rgba(246, 240, 255, 0.82);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 -8px 28px rgba(76, 29, 149, 0.12);
+  }
+
+  .bottom-nav-tab {
+    min-height: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 14px;
+    color: #584385;
+    text-decoration: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  }
+
+  .bottom-nav-tab.active {
+    background: rgba(123, 94, 196, 0.16);
+    color: #2E1065;
+  }
+
+  .footer {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .virtual-hug-container {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    right: 16px;
+  }
+}
+
+/* 19f. Dec 24 "Unwrap Your Birthday Gift" Full-Screen Welcome Overlay */
+.birthday-unwrap-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: radial-gradient(circle at 20% 20%, rgba(254, 240, 138, 0.55), transparent 46%),
+    radial-gradient(circle at 80% 75%, rgba(196, 181, 253, 0.75), transparent 52%),
+    linear-gradient(135deg, #D8C5FF 0%, #EDE5FF 50%, #CBB3FF 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  opacity: 1;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+}
+
+.birthday-unwrap-overlay.hidden {
+  display: none;
+}
+
+.birthday-unwrap-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.birthday-unwrap-card {
+  width: min(100%, 440px);
+  text-align: center;
+  padding: 2.5rem 2rem;
+  border-radius: 28px;
+  background: rgba(252, 250, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 24px 60px rgba(76, 29, 149, 0.22);
+}
+
+.birthday-unwrap-seal {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #FFF5C2, #FDE68A);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #2E1065;
+  box-shadow: 0 10px 24px rgba(76, 29, 149, 0.16);
+}
+
+.birthday-unwrap-pill {
+  display: inline-block;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #FFF5C2, #FDE68A);
+  color: #2E1065;
+  margin-bottom: 1rem;
+}
+
+.birthday-unwrap-title {
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 5vw, 2.3rem);
+  line-height: 1.15;
+  color: #240B4C;
+  margin-bottom: 0.65rem;
+}
+
+.birthday-unwrap-sub {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.2rem;
+  color: #4E3A78;
+  margin-bottom: 1.75rem;
+}
+
+.birthday-unwrap-btn {
+  min-height: 48px;
+  padding: 0.85rem 1.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: linear-gradient(135deg, #FFF5C2, #FDE68A);
+  color: #2E1065;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(76, 29, 149, 0.18);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.birthday-unwrap-btn:hover {
+  transform: translateY(-2px);
+}
+
+.birthday-unwrap-btn:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bokeh-orb {
+    animation: none !important;
+  }
+}

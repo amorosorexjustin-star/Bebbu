@@ -2139,6 +2139,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const data = allFlattenedPhotos[currentGalleryIndex];
     if (!data) return;
 
+    lightboxTargetImg.classList.add('is-swapping');
     lightboxTargetImg.src = data.src;
     lightboxTargetImg.alt = data.title;
     attachImageFallback(lightboxTargetImg, data.src);
@@ -2148,6 +2149,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     currentZoomScale = 1;
     applyImageZoom();
+    requestAnimationFrame(() => {
+      lightboxTargetImg.classList.remove('is-swapping');
+    });
   }
 
   function applyImageZoom() {
@@ -2234,8 +2238,8 @@ document.addEventListener('DOMContentLoaded', () => {
     lightboxModal.addEventListener('touchend', (e) => {
       if (e.changedTouches.length === 1 && currentZoomScale <= 1.1) {
         const dx = e.changedTouches[0].clientX - touchStartX;
-        if (dx > 55) navigateLightbox(-1);
-        else if (dx < -55) navigateLightbox(1);
+        if (dx >= 45) navigateLightbox(-1);
+        else if (dx <= -45) navigateLightbox(1);
       }
     }, { passive: true });
   }
@@ -2791,25 +2795,61 @@ document.addEventListener('DOMContentLoaded', () => {
   const hugBtn = document.getElementById('virtual-hug-btn');
   const hugToast = document.getElementById('virtual-hug-toast');
   const hugToastText = document.getElementById('virtual-hug-toast-text');
+  const hugCountEl = document.getElementById('virtual-hug-count');
+  const HUG_STORAGE_KEY = 'bebbu_virtual_hugs_count';
 
   const VIRTUAL_HUG_MESSAGES = [
-    "Sending you the warmest, tightest hug right now! 🫂💖",
-    "Drink some water and take a cozy breath, bebbu! 💧✨",
-    "You are my absolute favorite thought today and always. 🌸",
-    "Wrapped in my arms, even when we're miles apart. 🧸",
-    "You make my entire world softer and brighter. ✨",
-    "Just a little reminder that you are unconditionally loved. ♥",
-    "I am so endlessly proud of you, today and every day. 🌷",
-    "No matter what happens, you will always be my safe place. 🏡"
+    'Sending you the tightest hug, bebbu',
+    '10-second virtual hug delivered',
+    'I miss you already, my love',
+    'Always right here beside you',
+    'Drink some water and take a cozy breath, bebbu',
+    'You are my favorite thought today and always',
+    'Wrapped in my arms, even from afar',
+    'So endlessly proud of you, my love'
   ];
 
   let currentHugMessageIndex = 0;
   let toastTimeout = null;
+  let virtualHugCount = Number(localStorage.getItem(HUG_STORAGE_KEY) || 0) || 0;
+
+  function renderHugCount(val) {
+    virtualHugCount = Math.max(0, Number(val) || 0);
+    if (hugCountEl) {
+      hugCountEl.textContent = String(virtualHugCount);
+      hugCountEl.setAttribute('aria-label', `${virtualHugCount} hugs sent`);
+    }
+    try {
+      localStorage.setItem(HUG_STORAGE_KEY, String(virtualHugCount));
+    } catch {
+      // ignore
+    }
+  }
+  renderHugCount(virtualHugCount);
+
+  // Sync shared Hugs Sent counter with Cloud Firestore (site_stats/virtual_hugs)
+  (async function initHugCounterSync() {
+    try {
+      const db = await getFirestoreDb();
+      db.collection('site_stats').doc('virtual_hugs').onSnapshot(
+        (snap) => {
+          if (snap.exists) {
+            const c = Number((snap.data() || {}).count);
+            if (Number.isFinite(c) && c >= 0) renderHugCount(c);
+          }
+        },
+        (err) => {
+          console.error('[virtual_hugs] Live listener error:', err);
+        }
+      );
+    } catch (err) {
+      console.error('[virtual_hugs] Offline fallback active:', err);
+    }
+  })();
 
   function showHugToast() {
     if (!hugToast || !hugToastText) return;
 
-    // Cycle to next sweet phrase
     const message = VIRTUAL_HUG_MESSAGES[currentHugMessageIndex % VIRTUAL_HUG_MESSAGES.length];
     hugToastText.textContent = message;
     currentHugMessageIndex++;
@@ -2823,8 +2863,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function spawnHugHearts(originX, originY) {
-    const heartSymbols = ['♥', '💜', '💛', '✨', '🌸', '🌼', '🤍'];
-    const heartColors = ['#7B5EC4', '#9B7EDE', '#B59AF0', '#FDE047', '#5B4391'];
+    const heartSymbols = ['♥', '💜', '💛', '✨', '🤍'];
+    const heartColors = ['#7B5EC4', '#9B7EDE', '#C4B5FD', '#FDE047', '#FDE68A'];
     const count = 16;
 
     for (let i = 0; i < count; i++) {
@@ -2838,7 +2878,6 @@ document.addEventListener('DOMContentLoaded', () => {
       heart.style.left = `${originX}px`;
       heart.style.top = `${originY}px`;
 
-      // Set random drift trajectories for CSS keyframe animation
       const txMid = (Math.random() - 0.5) * 160;
       const txEnd = (Math.random() - 0.5) * 280;
       const rotMid = (Math.random() - 0.5) * 60;
@@ -2860,13 +2899,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (hugBtn) {
-    hugBtn.addEventListener('click', (e) => {
+    hugBtn.addEventListener('click', async () => {
       const rect = hugBtn.getBoundingClientRect();
       const originX = rect.left + rect.width / 2;
       const originY = rect.top + rect.height / 2;
 
       spawnHugHearts(originX, originY);
       showHugToast();
+
+      // Optimistic local increment + atomic Firestore increment
+      renderHugCount(virtualHugCount + 1);
+      try {
+        const db = await getFirestoreDb();
+        const ref = db.collection('site_stats').doc('virtual_hugs');
+        await ref.set(
+          { count: window.firebase.firestore.FieldValue.increment(1) },
+          { merge: true }
+        );
+      } catch (err) {
+        console.error('[virtual_hugs] Cloud increment failed (saved locally):', err);
+      }
     });
   }
 
@@ -2882,6 +2934,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tagInput = document.getElementById('bouquet-tag-input');
     const replayBtn = document.getElementById('bouquet-replay-btn');
     const saveBtn = document.getElementById('bouquet-save-btn');
+    const downloadBtn = document.getElementById('bouquet-download-btn');
     const statusMsg = document.getElementById('bouquet-status-msg');
     const countBtns = section.querySelectorAll('[data-stem-count]');
     const flowerTypeBtns = section.querySelectorAll('[data-flower-type]');
@@ -4350,6 +4403,76 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
+    if (downloadBtn) {
+      downloadBtn.addEventListener('click', () => {
+        try {
+          const outW = 1200;
+          const outH = 1500;
+          const exportCanvas = document.createElement('canvas');
+          exportCanvas.width = outW;
+          exportCanvas.height = outH;
+          const ectx = exportCanvas.getContext('2d');
+          if (!ectx) throw new Error('Canvas export unavailable');
+
+          // Soft pastel-lavender galaxy backdrop
+          const bg = ectx.createLinearGradient(0, 0, outW, outH);
+          bg.addColorStop(0, '#E3D4FF');
+          bg.addColorStop(0.5, '#F5F0FF');
+          bg.addColorStop(1, '#D8C2FF');
+          ectx.fillStyle = bg;
+          ectx.fillRect(0, 0, outW, outH);
+
+          const halo = ectx.createRadialGradient(outW / 2, outH * 0.44, 60, outW / 2, outH * 0.44, 580);
+          halo.addColorStop(0, 'rgba(254, 240, 138, 0.42)');
+          halo.addColorStop(0.55, 'rgba(196, 181, 253, 0.25)');
+          halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ectx.fillStyle = halo;
+          ectx.fillRect(0, 0, outW, outH);
+
+          // Render crisp fully bloomed snapshot onto the live canvas at 2.5x DPR
+          const prevW = canvas.width;
+          const prevH = canvas.height;
+          canvas.width = LOGICAL_W * 2.5;
+          canvas.height = LOGICAL_H * 2.5;
+          ctx.setTransform(2.5, 0, 0, 2.5, 0, 0);
+          renderFrame(2600);
+
+          const drawW = 1120;
+          const drawH = (LOGICAL_H / LOGICAL_W) * drawW;
+          ectx.drawImage(canvas, (outW - drawW) / 2, 110, drawW, drawH);
+
+          // Restore live canvas transform/size
+          canvas.width = prevW;
+          canvas.height = prevH;
+          resizeCanvas();
+          renderFrame(2600);
+
+          // Subtle keepsake caption footer
+          ectx.fillStyle = '#3D2B63';
+          ectx.font = 'italic 600 42px "Cormorant Garamond", Georgia, serif';
+          ectx.textAlign = 'center';
+          ectx.fillText(state.tagNote || 'For my Bebbu ♥', outW / 2, outH - 115);
+
+          ectx.fillStyle = '#584385';
+          ectx.font = '500 22px "Inter", system-ui, sans-serif';
+          ectx.fillText('Custom Bouquet • Our Memories', outW / 2, outH - 68);
+
+          const link = document.createElement('a');
+          link.download = 'bebbu-bouquet.png';
+          link.href = exportCanvas.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+
+          if (statusMsg) statusMsg.textContent = 'Downloaded bebbu-bouquet.png';
+          showSyncToast('Downloaded bebbu-bouquet.png!');
+        } catch (err) {
+          console.error('[bouquet] Download PNG failed:', err);
+          showSyncToast('Could not export bouquet PNG.', true);
+        }
+      });
+    }
+
     if (saveBtn) {
       saveBtn.addEventListener('click', async () => {
         try {
@@ -4718,5 +4841,96 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   initPwaInstall();
+
+  // 17. Mobile Bottom Tab Bar Active-State Scroll Spy
+  function initMobileBottomNav() {
+    const nav = document.getElementById('mobile-bottom-nav');
+    if (!nav) return;
+    const tabs = Array.from(nav.querySelectorAll('.bottom-nav-tab'));
+    const targets = tabs
+      .map(tab => ({ tab, el: document.getElementById(tab.getAttribute('data-section')) }))
+      .filter(x => x.el);
+
+    const setActiveTab = (sectionId) => {
+      tabs.forEach(t => {
+        const isMatch = t.getAttribute('data-section') === sectionId;
+        t.classList.toggle('active', isMatch);
+        if (isMatch) t.setAttribute('aria-current', 'page');
+        else t.removeAttribute('aria-current');
+      });
+    };
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        setActiveTab(tab.getAttribute('data-section'));
+      });
+    });
+
+    const updateFromScroll = () => {
+      const marker = window.scrollY + window.innerHeight * 0.35;
+      let current = targets[0]?.el.id || 'hero';
+      targets.forEach(({ el }) => {
+        if (el.offsetTop <= marker) current = el.id;
+      });
+      setActiveTab(current);
+    };
+
+    window.addEventListener('scroll', updateFromScroll, { passive: true });
+    updateFromScroll();
+  }
+
+  initMobileBottomNav();
+
+  // 18. Dec 24 "Unwrap Your Birthday Gift" Welcome Overlay (Asia/Manila + ?previewDate=)
+  function initBirthdayUnwrapOverlay() {
+    const overlay = document.getElementById('birthday-unwrap-overlay');
+    const openBtn = document.getElementById('birthday-unwrap-btn');
+    if (!overlay || !openBtn) return;
+
+    const SESSION_KEY = 'bebbu_bday_unwrap_2026';
+    const parts = getManilaDateParts(getEffectiveDate());
+    const isBirthday = parts.month === 12 && parts.day === 24;
+    if (!isBirthday) return;
+
+    try {
+      if (sessionStorage.getItem(SESSION_KEY) === '1') return;
+    } catch {
+      // ignore
+    }
+
+    overlay.classList.remove('hidden');
+    overlay.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+
+    openBtn.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(SESSION_KEY, '1');
+      } catch {
+        // ignore
+      }
+      const rect = openBtn.getBoundingClientRect();
+      spawnBirthdaySparkles(rect.left + rect.width / 2, rect.top + rect.height / 2, 34);
+
+      // Direct user tap: safely start "Perfect" playback without blocking the gift unwrap
+      if (!isPlayingMusic) {
+        try {
+          playMusic();
+        } catch {
+          // ignore
+        }
+      }
+
+      // Release scroll-lock immediately so page is never stuck
+      document.body.style.overflow = '';
+      overlay.classList.add('is-closing');
+      overlay.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('is-closing');
+      }, 560);
+    }, { once: true });
+  }
+
+  initBirthdayUnwrapOverlay();
 
 });
