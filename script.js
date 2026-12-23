@@ -2711,7 +2711,16 @@ document.addEventListener('DOMContentLoaded', () => {
       photo: '',
       photoCaption: '',
       paragraphs: [
-        "Paste your personal birthday reflection here when you're ready..."
+        "Happy 22nd birthday, bebbu!",
+        "I wish you nothing but the best, and I really hope my gift makes you smile today. I just want you to know how genuinely happy I am that we met. You still manage to make me smile every single day, even when you don't know you're doing it.",
+        "To be honest, I can't find the right words for this letter because you mean so many things to me all at once: you're my girlfriend, my best friend, my wife, and especially my favorite enemy, haha. All jokes aside, I hope every single one of your wishes comes true. I believe in you so much and in everything you're capable of doing.",
+        "It's not only the big moments with you that I love. It's the ordinary ones too: the random conversations, the silly arguments, the times we're doing nothing at all and it still feels like enough. You turned regular days into days I want to remember.",
+        "That's why I built this website and app for us, so we'll always have a place to keep our memories and hold onto them forever. There's still so much space left in it, and I can't wait to fill it with you.",
+        "I hope you know how proud I am of you, not only for everything you do, but for the kind of person you are. You don't always have to be strong around me. You can bring me your tired days, your worries, and your messy moods, and I'll still choose you.",
+        "Thank you for being patient with me, for sticking by me through the stressful days, and for loving me in a way that makes me want to be better every day. Being with you has taught me what real comfort feels like. I won't always get things right, but I promise to keep listening, keep showing up, and keep learning how to love you well.",
+        "For your birthday this year, I just want you to feel genuinely celebrated, rested, and loved. I wish you peace when life gets loud, good health, every dream you've been quietly working toward, and more reasons to smile than you can count. And wherever 22 takes you, I'll be right here beside you, cheering for you, annoying you a little (okay, maybe a lot), and loving you through all of it.",
+        "Happy birthday again, my bebbu. Thank you for being my home. I love you so much.",
+        "Always yours,<br>Justin"
       ]
     }
   };
