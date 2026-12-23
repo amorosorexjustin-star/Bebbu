@@ -396,8 +396,19 @@
 
       <div class="bouquet-controls" aria-label="Customize Bouquet">
         <div class="bouquet-control-group">
-          <span class="bouquet-control-label">Daisies (<span id="bouquet-count-display" class="tabular-nums">12</span>)</span>
-          <div class="bouquet-btn-row" role="group" aria-label="Select daisy count">
+          <span class="bouquet-control-label">Flower Types</span>
+          <div class="bouquet-btn-row bouquet-flower-row" role="group" aria-label="Select flower types (multi-select)">
+            <button type="button" class="bouquet-option-btn active" data-flower-type="daisy" aria-pressed="true">Daisies</button>
+            <button type="button" class="bouquet-option-btn" data-flower-type="rose" aria-pressed="false">Roses</button>
+            <button type="button" class="bouquet-option-btn" data-flower-type="sunflower" aria-pressed="false">Sunflowers</button>
+            <button type="button" class="bouquet-option-btn" data-flower-type="tulip" aria-pressed="false">Tulips</button>
+            <button type="button" class="bouquet-option-btn" id="bouquet-mix-all-btn" data-flower-mix="all" aria-pressed="false">Mix All</button>
+          </div>
+        </div>
+
+        <div class="bouquet-control-group">
+          <span class="bouquet-control-label">Flowers (<span id="bouquet-count-display" class="tabular-nums">12</span>)</span>
+          <div class="bouquet-btn-row" role="group" aria-label="Select flower count">
             <button type="button" class="bouquet-option-btn tabular-nums" data-stem-count="7" aria-pressed="false">7</button>
             <button type="button" class="bouquet-option-btn tabular-nums" data-stem-count="9" aria-pressed="false">9</button>
             <button type="button" class="bouquet-option-btn tabular-nums active" data-stem-count="12" aria-pressed="true">12</button>
@@ -406,11 +417,12 @@
         </div>
 
         <div class="bouquet-control-group">
-          <span class="bouquet-control-label">Lavender Shade</span>
-          <div class="bouquet-btn-row" role="group" aria-label="Select lavender shade preset">
+          <span class="bouquet-control-label">Shade / Palette</span>
+          <div class="bouquet-btn-row" role="group" aria-label="Select color palette">
             <button type="button" class="bouquet-option-btn" data-shade-preset="soft-lilac" aria-pressed="false">Soft Lilac</button>
             <button type="button" class="bouquet-option-btn" data-shade-preset="pastel-orchid" aria-pressed="false">Pastel Orchid</button>
             <button type="button" class="bouquet-option-btn active" data-shade-preset="lavender-mix" aria-pressed="true">Lavender Mix</button>
+            <button type="button" class="bouquet-option-btn" data-shade-preset="natural-bloom" aria-pressed="false">Natural Bloom</button>
           </div>
         </div>
 

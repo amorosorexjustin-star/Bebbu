@@ -2884,8 +2884,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const saveBtn = document.getElementById('bouquet-save-btn');
     const statusMsg = document.getElementById('bouquet-status-msg');
     const countBtns = section.querySelectorAll('[data-stem-count]');
+    const flowerTypeBtns = section.querySelectorAll('[data-flower-type]');
+    const mixAllBtn = document.getElementById('bouquet-mix-all-btn');
     const shadeBtns = section.querySelectorAll('[data-shade-preset]');
     const ribbonBtns = section.querySelectorAll('[data-ribbon-accent]');
+
+    const ALL_FLOWER_TYPES = ['daisy', 'rose', 'sunflower', 'tulip'];
+    const FLOWER_LABELS = { daisy: 'daisies', rose: 'roses', sunflower: 'sunflowers', tulip: 'tulips' };
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const STORAGE_KEY = 'bebbu_custom_bouquet';
@@ -2906,6 +2911,56 @@ document.addEventListener('DOMContentLoaded', () => {
         { throat: '#F5F0FF', mid: '#E4D4FF', tip: '#C4A7FA', rim: '#FFFFFF' },
         { throat: '#F5F0FF', mid: '#DFC5FF', tip: '#A87CF5', rim: '#F7EFFF' },
         { throat: '#F5F0FF', mid: '#CFD5FF', tip: '#9B8CF7', rim: '#FCFAFF' },
+      ],
+      'natural-bloom': [
+        { throat: '#FFFDF7', mid: '#E4D4FF', tip: '#A87CF5', rim: '#FFFFFF' },
+        { throat: '#F5F0FF', mid: '#DFC5FF', tip: '#9B7EDE', rim: '#FDFBFF' },
+      ],
+    };
+
+    const ROSE_PALETTES = {
+      'soft-lilac': [
+        { outer: '#E9D5FF', mid: '#C4B5FD', inner: '#9F7AEA', core: '#6D28D9', rim: '#FDFBFF' },
+        { outer: '#F3E8FF', mid: '#D8B4FE', inner: '#A78BFA', core: '#7C3AED', rim: '#FFFFFF' },
+      ],
+      'pastel-orchid': [
+        { outer: '#F5D0FE', mid: '#E879F9', inner: '#C026D3', core: '#7E22CE', rim: '#FDF4FF' },
+        { outer: '#EDE9FE', mid: '#C084FC', inner: '#9333EA', core: '#5B21B6', rim: '#FAF5FF' },
+      ],
+      'lavender-mix': [
+        { outer: '#FCE7F3', mid: '#E9A8D8', inner: '#C084FC', core: '#7E22CE', rim: '#FFF5FB' },
+        { outer: '#E9D5FF', mid: '#C4B5FD', inner: '#9B7EDE', core: '#6D28D9', rim: '#FFFFFF' },
+      ],
+      'natural-bloom': [
+        { outer: '#FFE4EC', mid: '#FB7185', inner: '#E11D48', core: '#881337', rim: '#FFF5F7' },
+        { outer: '#FCE7F3', mid: '#F472B6', inner: '#BE185D', core: '#701A3E', rim: '#FFF7FA' },
+      ],
+    };
+
+    const SUNFLOWER_PALETTES = {
+      'soft-lilac': { base: '#F59E0B', mid: '#FDE68A', tip: '#FEF9C3', discOuter: '#92400E', discMid: '#78350F', discCore: '#451A03' },
+      'pastel-orchid': { base: '#F59E0B', mid: '#FDE047', tip: '#FEF9C3', discOuter: '#92400E', discMid: '#6B3410', discCore: '#3F1D0A' },
+      'lavender-mix': { base: '#EAB308', mid: '#FDE047', tip: '#FEF08A', discOuter: '#A16207', discMid: '#78350F', discCore: '#451A03' },
+      'natural-bloom': { base: '#EA580C', mid: '#FACC15', tip: '#FEF08A', discOuter: '#92400E', discMid: '#5C2607', discCore: '#2E1002' },
+    };
+
+    const TULIP_PALETTES = {
+      'soft-lilac': [
+        { base: '#C4B5FD', mid: '#DDD6FE', tip: '#F5F3FF', sheen: '#FFFFFF' },
+        { base: '#A78BFA', mid: '#D8B4FE', tip: '#FAF5FF', sheen: '#FFFFFF' },
+      ],
+      'pastel-orchid': [
+        { base: '#C084FC', mid: '#E879F9', tip: '#FDF4FF', sheen: '#FFFFFF' },
+        { base: '#A855F7', mid: '#D8B4FE', tip: '#F5F3FF', sheen: '#FFFFFF' },
+      ],
+      'lavender-mix': [
+        { base: '#A78BFA', mid: '#D8B4FE', tip: '#FEF9C3', sheen: '#FFFFFF' },
+        { base: '#F9A8D4', mid: '#E9D5FF', tip: '#FCFAFF', sheen: '#FFFFFF' },
+      ],
+      'natural-bloom': [
+        { base: '#F472B6', mid: '#FBCFE8', tip: '#FFF1F2', sheen: '#FFFFFF' },
+        { base: '#FB923C', mid: '#FDE68A', tip: '#FFFBEB', sheen: '#FFFFFF' },
+        { base: '#A78BFA', mid: '#DDD6FE', tip: '#F5F3FF', sheen: '#FFFFFF' },
       ],
     };
 
@@ -2933,8 +2988,15 @@ document.addEventListener('DOMContentLoaded', () => {
       },
     };
 
+    function normalizeFlowerTypes(raw) {
+      if (!Array.isArray(raw)) return ['daisy'];
+      const cleaned = Array.from(new Set(raw.filter(t => ALL_FLOWER_TYPES.includes(t))));
+      return cleaned.length > 0 ? cleaned : ['daisy'];
+    }
+
     const state = {
       stemCount: 12,
+      flowerTypes: ['daisy'],
       shadePreset: 'lavender-mix',
       ribbonAccent: 'sunshine-yellow',
       tagNote: 'For my Bebbu ♥',
@@ -2976,13 +3038,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function updateAriaLabel() {
+      const names = normalizeFlowerTypes(state.flowerTypes).map(t => FLOWER_LABELS[t] || t);
+      const listText = names.length > 1
+        ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+        : names[0];
       canvas.setAttribute(
         'aria-label',
-        `Custom bouquet of ${state.stemCount} luminous purple daisies with golden Fibonacci centers and a hanging paper tag reading "${state.tagNote || 'For my Bebbu ♥'}"`
+        `Custom bouquet of ${state.stemCount} ${listText} with golden sparkle accents and a hanging paper tag reading "${state.tagNote || 'For my Bebbu ♥'}"`
       );
     }
 
     function syncControlButtons() {
+      state.flowerTypes = normalizeFlowerTypes(state.flowerTypes);
+      flowerTypeBtns.forEach(btn => {
+        const type = btn.getAttribute('data-flower-type');
+        const active = state.flowerTypes.includes(type);
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+      if (mixAllBtn) {
+        const isAll = ALL_FLOWER_TYPES.every(t => state.flowerTypes.includes(t));
+        mixAllBtn.classList.toggle('active', isAll);
+        mixAllBtn.setAttribute('aria-pressed', String(isAll));
+      }
       if (countDisplay) countDisplay.textContent = String(state.stemCount);
       countBtns.forEach(btn => {
         const active = Number(btn.getAttribute('data-stem-count')) === state.stemCount;
@@ -3030,6 +3108,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const cy = 166;
       const daisies = [];
 
+      const types = normalizeFlowerTypes(state.flowerTypes);
+
       for (let i = 0; i < n; i++) {
         const rNorm = Math.sqrt((i + 0.35) / n);
         const theta = i * goldenAngle + 0.4;
@@ -3047,6 +3127,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         daisies.push({
           idx: i,
+          flowerType: types[i % types.length],
           x,
           y,
           rNorm,
@@ -3483,6 +3564,344 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.restore();
     }
 
+    function drawBloomStem(d, x, y) {
+      ctx.save();
+      ctx.strokeStyle = d.rNorm > 0.72 ? '#6E9184' : '#7FA597';
+      ctx.lineWidth = 3.2 * d.scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(230 + (x - 230) * 0.14, 305);
+      ctx.quadraticCurveTo(230 + (x - 230) * 0.52, (305 + y) * 0.54, x, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSingleRose(d, bloomTimeSec, breeze) {
+      const localP = clamp01((bloomTimeSec - d.delay) / 0.9);
+      if (localP <= 0.01) return;
+
+      const list = ROSE_PALETTES[state.shadePreset] || ROSE_PALETTES['lavender-mix'];
+      const pal = list[d.idx % list.length];
+      const x = d.x + breeze * (10 + (1 - d.rNorm) * 6);
+      const y = d.y;
+      drawBloomStem(d, x, y);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft contact shadow & luminous aura
+      ctx.fillStyle = `rgba(61, 43, 99, ${0.16 * (1 - d.rNorm * 0.35) * localP})`;
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 34 * d.scale, 26 * d.scale * d.foreshorten, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 42 * d.scale);
+      aura.addColorStop(0, `rgba(254, 240, 138, ${0.26 * localP})`);
+      aura.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42 * d.scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(d.tiltAngle);
+      ctx.scale(d.scale, d.scale * d.foreshorten);
+      ctx.rotate(-d.tiltAngle);
+
+      // Small sepal tips peeking behind outer rose petals
+      const sepalP = easeOutCubic(localP);
+      for (let s = 0; s < 5; s++) {
+        ctx.save();
+        ctx.rotate((s / 5) * Math.PI * 2 + 0.3 + d.idx * 0.2);
+        ctx.fillStyle = '#6E9184';
+        ctx.beginPath();
+        ctx.moveTo(0, -4);
+        ctx.quadraticCurveTo(22 * sepalP, -7, 31 * sepalP, 0);
+        ctx.quadraticCurveTo(22 * sepalP, 7, 0, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4 concentric layered petal rings + tight swirling center
+      const rings = [
+        { count: 7, r: 27, w: 17, c1: pal.mid, c2: pal.outer, c3: pal.rim, start: 0.0, delay: 0.0 },
+        { count: 6, r: 21, w: 14, c1: pal.inner, c2: pal.mid, c3: pal.outer, start: 0.45, delay: 0.12 },
+        { count: 5, r: 15, w: 11, c1: pal.core, c2: pal.inner, c3: pal.mid, start: 0.9, delay: 0.24 },
+      ];
+
+      rings.forEach(ring => {
+        const rp = easeOutBack(clamp01((localP - ring.delay) / 0.78));
+        if (rp <= 0.02) return;
+        for (let p = 0; p < ring.count; p++) {
+          const ang = (p / ring.count) * Math.PI * 2 + ring.start + d.idx * 0.35;
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.scale(rp, rp);
+          const g = ctx.createRadialGradient(3, 0, 2, ring.r * 0.6, 0, ring.r * 1.15);
+          g.addColorStop(0, ring.c1);
+          g.addColorStop(0.68, ring.c2);
+          g.addColorStop(1, ring.c3);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(0, -ring.w * 0.42);
+          ctx.bezierCurveTo(ring.r * 0.55, -ring.w * 1.15, ring.r * 1.08, -ring.w * 0.7, ring.r, 0);
+          ctx.bezierCurveTo(ring.r * 1.08, ring.w * 0.7, ring.r * 0.55, ring.w * 1.15, 0, ring.w * 0.42);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.lineWidth = 0.7;
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      // Swirling rosebud heart
+      const coreP = easeOutBack(clamp01((localP - 0.35) / 0.65));
+      if (coreP > 0.02) {
+        ctx.save();
+        ctx.scale(coreP, coreP);
+        const cg = ctx.createRadialGradient(-1, -1, 1, 0, 0, 10);
+        cg.addColorStop(0, pal.outer);
+        cg.addColorStop(0.55, pal.inner);
+        cg.addColorStop(1, pal.core);
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = pal.rim;
+        ctx.lineWidth = 1.25;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.78;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 3 + k * 2.3, k * 1.9, k * 1.9 + 2.3);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (d.dewDrop && localP > 0.78) {
+        ctx.save();
+        ctx.translate(14, -10);
+        const dewG = ctx.createRadialGradient(-0.7, -0.7, 0.2, 0, 0, 2.5);
+        dewG.addColorStop(0, '#FFFFFF');
+        dewG.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+        ctx.fillStyle = dewG;
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawSingleSunflower(d, bloomTimeSec, breeze) {
+      const localP = clamp01((bloomTimeSec - d.delay) / 0.88);
+      if (localP <= 0.01) return;
+
+      const pal = SUNFLOWER_PALETTES[state.shadePreset] || SUNFLOWER_PALETTES['natural-bloom'];
+      const centerPop = easeOutBack(clamp01((localP - 0.3) / 0.7));
+      const x = d.x + breeze * (10 + (1 - d.rNorm) * 6);
+      const y = d.y;
+      drawBloomStem(d, x, y);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft shadow & warm sunlit glow
+      ctx.fillStyle = `rgba(61, 43, 99, ${0.15 * (1 - d.rNorm * 0.35) * localP})`;
+      ctx.beginPath();
+      ctx.ellipse(2, 6, 38 * d.scale, 30 * d.scale * d.foreshorten, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 48 * d.scale);
+      aura.addColorStop(0, `rgba(253, 224, 71, ${0.44 * centerPop})`);
+      aura.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48 * d.scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(d.tiltAngle);
+      ctx.scale(d.scale, d.scale * d.foreshorten);
+      ctx.rotate(-d.tiltAngle);
+
+      // 2 staggered tiers of plump golden-yellow petals
+      const tiers = [
+        { count: 15, offset: 0, len: 34, wid: 6.8, alpha: 0.94 },
+        { count: 15, offset: Math.PI / 15, len: 30, wid: 5.8, alpha: 1.0 },
+      ];
+      tiers.forEach((tier, tIdx) => {
+        const ts = easeOutBack(clamp01((localP - tIdx * 0.1) / 0.85));
+        if (ts <= 0.02) return;
+        for (let p = 0; p < tier.count; p++) {
+          const ang = (p / tier.count) * Math.PI * 2 + tier.offset + d.idx * 0.22;
+          const pLen = tier.len * ts;
+          const pWid = tier.wid * (0.55 + 0.45 * ts);
+          ctx.save();
+          ctx.rotate(ang);
+          ctx.globalAlpha = tier.alpha * Math.min(1, localP * 1.4);
+          const g = ctx.createLinearGradient(8, 0, pLen + 4, 0);
+          g.addColorStop(0, pal.base);
+          g.addColorStop(0.45, pal.mid);
+          g.addColorStop(1, pal.tip);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(8, -2.0);
+          ctx.bezierCurveTo(pLen * 0.35, -pWid, pLen * 0.78, -pWid * 0.8, pLen + 4, 0);
+          ctx.bezierCurveTo(pLen * 0.78, pWid * 0.8, pLen * 0.35, pWid, 8, 2.0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.lineWidth = 0.6;
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(180, 83, 9, 0.22)';
+          ctx.lineWidth = 0.55;
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(pLen * 0.82, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      // Textured amber-brown Fibonacci disc center
+      if (centerPop > 0.02) {
+        ctx.save();
+        ctx.scale(centerPop, centerPop);
+        const baseR = 14.5;
+        const cBase = ctx.createRadialGradient(-2, -2, 1, 0, 0, baseR);
+        cBase.addColorStop(0, pal.discCore);
+        cBase.addColorStop(0.65, pal.discMid);
+        cBase.addColorStop(1, pal.discOuter);
+        ctx.fillStyle = cBase;
+        ctx.beginPath();
+        ctx.arc(0, 0, baseR, 0, Math.PI * 2);
+        ctx.fill();
+
+        const phi = 137.508 * (Math.PI / 180);
+        const count = 110;
+        for (let k = 0; k < count; k++) {
+          const frac = k / count;
+          const r = Math.sqrt(frac) * (baseR - 0.9);
+          const a = k * phi;
+          ctx.fillStyle = frac < 0.42 ? '#78350F' : frac < 0.8 ? '#B45309' : '#FDE047';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 0.95 + frac * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawSingleTulip(d, bloomTimeSec, breeze) {
+      const localP = clamp01((bloomTimeSec - d.delay) / 0.85);
+      if (localP <= 0.01) return;
+
+      const list = TULIP_PALETTES[state.shadePreset] || TULIP_PALETTES['lavender-mix'];
+      const pal = list[d.idx % list.length];
+      const unfurl = easeOutBack(localP);
+      const x = d.x + breeze * (10 + (1 - d.rNorm) * 6);
+      const y = d.y;
+      drawBloomStem(d, x, y);
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Gentle outward fan angle so tulips nestle naturally in the dome
+      const fanTilt = ((x - 230) / 145) * 0.36 + breeze * 0.25;
+      ctx.rotate(fanTilt);
+      ctx.scale(d.scale * unfurl, d.scale * unfurl);
+
+      // Soft contact shadow & nectar glow
+      const aura = ctx.createRadialGradient(0, -10, 4, 0, -10, 38);
+      aura.addColorStop(0, `rgba(254, 240, 138, ${0.3 * localP})`);
+      aura.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -10, 38, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Slender tulip leaf hugging the lower cup
+      ctx.fillStyle = '#7EA496';
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.quadraticCurveTo(-18, 2, -20, -14);
+      ctx.quadraticCurveTo(-8, -2, -2, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Back center petal
+      const backG = ctx.createLinearGradient(0, 12, 0, -34);
+      backG.addColorStop(0, pal.base);
+      backG.addColorStop(0.65, pal.mid);
+      backG.addColorStop(1, pal.tip);
+      ctx.fillStyle = backG;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.bezierCurveTo(-18, 4, -17, -22, 0, -34);
+      ctx.bezierCurveTo(17, -22, 18, 4, 0, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sweeping left & right cupped side petals
+      [-1, 1].forEach(side => {
+        const sg = ctx.createLinearGradient(side * 6, 12, side * 14, -29);
+        sg.addColorStop(0, pal.base);
+        sg.addColorStop(0.55, pal.mid);
+        sg.addColorStop(1, pal.tip);
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.moveTo(0, 14);
+        ctx.bezierCurveTo(side * 24, 10, side * 27, -14, side * 13, -30);
+        ctx.bezierCurveTo(side * 2, -16, side * 2, 2, 0, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      });
+
+      // Plush front central belly petal
+      const fg = ctx.createLinearGradient(0, 14, 0, -28);
+      fg.addColorStop(0, pal.base);
+      fg.addColorStop(0.5, pal.mid);
+      fg.addColorStop(1, pal.tip);
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(0, 15);
+      ctx.bezierCurveTo(-14, 10, -14, -14, 0, -29);
+      ctx.bezierCurveTo(14, -14, 14, 10, 0, 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+
+      // Specular highlight ridge
+      ctx.strokeStyle = pal.sheen;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-4, 6);
+      ctx.quadraticCurveTo(-5, -10, -1, -22);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawBloom(d, bloomTimeSec, breeze) {
+      if (d.flowerType === 'rose') drawSingleRose(d, bloomTimeSec, breeze);
+      else if (d.flowerType === 'sunflower') drawSingleSunflower(d, bloomTimeSec, breeze);
+      else if (d.flowerType === 'tulip') drawSingleTulip(d, bloomTimeSec, breeze);
+      else drawSingleDaisy(d, bloomTimeSec, breeze);
+    }
+
     function drawFrontWrappingAndRibbon(bloom, tSec) {
       const p = easeOutCubic(bloom);
       const ribbon = RIBBON_PALETTES[state.ribbonAccent] || RIBBON_PALETTES['sunshine-yellow'];
@@ -3730,8 +4149,8 @@ document.addEventListener('DOMContentLoaded', () => {
       layout.leaves.forEach(lf => drawSerratedLeaf(lf, foliageBloom, breeze));
       layout.babysBreath.forEach(bb => drawBabysBreath(bb, clamp01((tSec - 0.3) / 0.7), breeze));
 
-      // Daisies depth-sorted back-to-front
-      layout.daisies.forEach(d => drawSingleDaisy(d, tSec, breeze));
+      // Blooms depth-sorted back-to-front (daisies, roses, sunflowers, tulips)
+      layout.daisies.forEach(d => drawBloom(d, tSec, breeze));
 
       drawFrontWrappingAndRibbon(globalBloom, tSec);
       drawStarlightAndPollen(tSec, clamp01((tSec - 0.5) / 0.8));
@@ -3796,7 +4215,11 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
         if (saved && saved.stemCount) {
-          Object.assign(state, saved);
+          state.stemCount = Number(saved.stemCount) || 12;
+          state.flowerTypes = normalizeFlowerTypes(saved.flowerTypes);
+          state.shadePreset = saved.shadePreset || 'lavender-mix';
+          state.ribbonAccent = saved.ribbonAccent || 'sunshine-yellow';
+          state.tagNote = saved.tagNote || 'For my Bebbu ♥';
           buildDomeLayout();
           syncControlButtons();
           renderFrame(2600);
@@ -3811,6 +4234,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .then(data => {
         if (data && data.stem_count && data.updated_at) {
           state.stemCount = Number(data.stem_count) || 12;
+          state.flowerTypes = normalizeFlowerTypes(data.flower_types);
           state.shadePreset = data.shade_preset || 'lavender-mix';
           state.ribbonAccent = data.ribbon_accent || 'sunshine-yellow';
           state.tagNote = data.tag_note || 'For my Bebbu ♥';
@@ -3848,6 +4272,38 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Customizer interactions
+    flowerTypeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const type = btn.getAttribute('data-flower-type');
+        if (!ALL_FLOWER_TYPES.includes(type)) return;
+        const exists = state.flowerTypes.includes(type);
+        if (exists) {
+          if (state.flowerTypes.length === 1) {
+            if (statusMsg) statusMsg.textContent = 'Keep at least one flower type selected 🌸';
+            return;
+          }
+          state.flowerTypes = state.flowerTypes.filter(t => t !== type);
+        } else {
+          state.flowerTypes = [...state.flowerTypes, type];
+        }
+        if (statusMsg && statusMsg.textContent.startsWith('Keep at least')) statusMsg.textContent = '';
+        buildDomeLayout();
+        syncControlButtons();
+        startBloomAnimation(true);
+      });
+    });
+
+    if (mixAllBtn) {
+      mixAllBtn.addEventListener('click', () => {
+        const isAll = ALL_FLOWER_TYPES.every(t => state.flowerTypes.includes(t));
+        state.flowerTypes = isAll ? ['daisy'] : [...ALL_FLOWER_TYPES];
+        if (statusMsg && statusMsg.textContent.startsWith('Keep at least')) statusMsg.textContent = '';
+        buildDomeLayout();
+        syncControlButtons();
+        startBloomAnimation(true);
+      });
+    }
+
     countBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         state.stemCount = Number(btn.getAttribute('data-stem-count')) || 12;
@@ -3912,6 +4368,7 @@ document.addEventListener('DOMContentLoaded', () => {
             headers,
             body: JSON.stringify({
               stem_count: state.stemCount,
+              flower_types: normalizeFlowerTypes(state.flowerTypes),
               shade_preset: state.shadePreset,
               ribbon_accent: state.ribbonAccent,
               tag_note: state.tagNote,

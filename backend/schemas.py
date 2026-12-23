@@ -72,9 +72,10 @@ class VoiceNoteCreate(BaseModel):
 
 class BouquetSettingsUpdate(BaseModel):
     stem_count: int = Field(default=12, ge=7, le=15)
+    flower_types: list[str] = Field(default_factory=lambda: ["daisy"], min_length=1, max_length=4)
     shade_preset: str = Field(
         default="lavender-mix",
-        pattern="^(soft-lilac|pastel-orchid|lavender-mix)$",
+        pattern="^(soft-lilac|pastel-orchid|lavender-mix|natural-bloom)$",
     )
     ribbon_accent: str = Field(
         default="sunshine-yellow",

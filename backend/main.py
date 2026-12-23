@@ -536,8 +536,11 @@ def create_voice_note(
     }
 
 
+ALLOWED_FLOWER_TYPES = {"daisy", "rose", "sunflower", "tulip"}
+
 DEFAULT_BOUQUET_SETTINGS = {
     "stem_count": 12,
+    "flower_types": ["daisy"],
     "shade_preset": "lavender-mix",
     "ribbon_accent": "sunshine-yellow",
     "tag_note": "For my Bebbu ♥",
@@ -553,8 +556,15 @@ def get_bouquet_settings():
         doc = db.collection("settings").document("custom_bouquet").get()
         if doc.exists:
             data = doc.to_dict() or {}
+            raw_types = data.get("flower_types")
+            valid_types = (
+                [t for t in raw_types if t in ALLOWED_FLOWER_TYPES]
+                if isinstance(raw_types, list)
+                else []
+            )
             return {
                 "stem_count": data.get("stem_count", DEFAULT_BOUQUET_SETTINGS["stem_count"]),
+                "flower_types": valid_types or DEFAULT_BOUQUET_SETTINGS["flower_types"],
                 "shade_preset": data.get("shade_preset", DEFAULT_BOUQUET_SETTINGS["shade_preset"]),
                 "ribbon_accent": data.get("ribbon_accent", DEFAULT_BOUQUET_SETTINGS["ribbon_accent"]),
                 "tag_note": data.get("tag_note", DEFAULT_BOUQUET_SETTINGS["tag_note"]),
@@ -570,10 +580,14 @@ def update_bouquet_settings(
     payload: BouquetSettingsUpdate,
     user: dict = Depends(verify_couple_user),
 ):
+    valid_types = list(dict.fromkeys(t for t in payload.flower_types if t in ALLOWED_FLOWER_TYPES))
+    if not valid_types:
+        raise HTTPException(status_code=400, detail="Select at least one valid flower type.")
     db = get_db()
     now_iso = datetime.now(timezone.utc).isoformat()
     data = {
         "stem_count": payload.stem_count,
+        "flower_types": valid_types,
         "shade_preset": payload.shade_preset,
         "ribbon_accent": payload.ribbon_accent,
         "tag_note": payload.tag_note.strip() or "For my Bebbu ♥",
