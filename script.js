@@ -2241,95 +2241,29 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* --------------------------------------------------------------------------
-     8. Ed Sheeran - "Perfect" Romantic Music Player Engine
+     8. Ed Sheeran - "Perfect" Real Audio Player (Local MP3 + YouTube IFrame Fallback)
      -------------------------------------------------------------------------- */
+  const PERFECT_VIDEO_ID = '2Vv-BfVoq4g';
+  const PERFECT_VOLUME = 0.45;
   const musicBtn = document.getElementById('music-btn');
   const musicBtnText = document.getElementById('music-btn-text');
   const soundWave = document.getElementById('sound-wave');
   const bgAudio = document.getElementById('bg-music');
 
-  let audioCtx = null;
   let isPlayingMusic = false;
-  let synthInterval = null;
-  let usingSynthFallback = false;
+  let localAudioAvailable = Boolean(bgAudio);
+  let activeMusicSource = null; // 'audio' | 'youtube' | null
+  let ytPlayer = null;
+  let ytApiRequested = false;
+  let ytPlayerReady = false;
+  let pendingYtPlay = false;
+  let musicStartTimeout = null;
 
-  // Ed Sheeran - "Perfect" 12/8 Ballad Progression (G - Em - C - D)
-  const perfectChords = [
-    [196.00, 246.94, 293.66, 392.00], // G major
-    [164.81, 196.00, 246.94, 329.63], // E minor
-    [130.81, 164.81, 196.00, 261.63], // C major
-    [146.83, 185.00, 220.00, 293.66]  // D major
-  ];
-
-  // "Perfect" Main Melody Notes (Frequencies in Hz)
-  const perfectMelody = [
-    392.00, 392.00, 440.00, 493.88, 392.00, 392.00, 369.99, 329.63,
-    392.00, 392.00, 440.00, 493.88, 523.25, 493.88, 440.00, 392.00,
-    493.88, 523.25, 587.33, 587.33, 523.25, 493.88, 440.00, 392.00
-  ];
-
-  function playPerfectSynthMeasure(step) {
-    if (!audioCtx || !isPlayingMusic) return;
-
-    const chord = perfectChords[step % perfectChords.length];
-    const melodyNote = perfectMelody[step % perfectMelody.length];
-    const now = audioCtx.currentTime;
-
-    // Play 12/8 Arpeggiated Guitar Strum
-    chord.forEach((freq, i) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.18);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.035, now + i * 0.18 + 0.3);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc.start(now + i * 0.18);
-      osc.stop(now + 4.0);
-    });
-
-    // Play Gentle Lead Melody Note ("Perfect" Vocal Line)
-    if (melodyNote) {
-      const mOsc = audioCtx.createOscillator();
-      const mGain = audioCtx.createGain();
-
-      mOsc.type = 'triangle';
-      mOsc.frequency.setValueAtTime(melodyNote, now + 0.4);
-
-      mGain.gain.setValueAtTime(0.001, now + 0.4);
-      mGain.gain.linearRampToValueAtTime(0.045, now + 0.6);
-      mGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
-
-      mOsc.connect(mGain);
-      mGain.connect(audioCtx.destination);
-
-      mOsc.start(now + 0.4);
-      mOsc.stop(now + 2.6);
+  function clearMusicStartTimeout() {
+    if (musicStartTimeout) {
+      clearTimeout(musicStartTimeout);
+      musicStartTimeout = null;
     }
-  }
-
-  function startSynthEngine() {
-    usingSynthFallback = true;
-    if (!audioCtx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioContext();
-    }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
-
-    let step = 0;
-    playPerfectSynthMeasure(step);
-    synthInterval = setInterval(() => {
-      step++;
-      playPerfectSynthMeasure(step);
-    }, 4000);
   }
 
   function updateMusicBtnLabel() {
@@ -2343,35 +2277,211 @@ document.addEventListener('DOMContentLoaded', () => {
     if (musicBtn) musicBtn.setAttribute('aria-pressed', String(isPlayingMusic));
   }
 
+  function setMusicUiState(playing) {
+    isPlayingMusic = Boolean(playing);
+    if (soundWave) soundWave.classList.toggle('playing', isPlayingMusic);
+    updateMusicBtnLabel();
+  }
+
   updateMusicBtnLabel();
   window.addEventListener('resize', updateMusicBtnLabel);
 
-  function toggleMusic() {
-    isPlayingMusic = !isPlayingMusic;
-    updateMusicBtnLabel();
+  function armMusicStartTimeout(message) {
+    clearMusicStartTimeout();
+    musicStartTimeout = setTimeout(() => {
+      if (!isPlayingMusic) {
+        pendingYtPlay = false;
+        setMusicUiState(false);
+        showSyncToast(message, true);
+      }
+    }, 7000);
+  }
 
-    if (isPlayingMusic) {
-      soundWave.classList.add('playing');
+  function createYouTubePlayer() {
+    if (ytPlayer || !document.getElementById('yt-perfect-player')) return;
+    if (!window.YT || typeof window.YT.Player !== 'function') return;
+    ytPlayer = new window.YT.Player('yt-perfect-player', {
+      height: '1',
+      width: '1',
+      videoId: PERFECT_VIDEO_ID,
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        loop: 1,
+        modestbranding: 1,
+        playlist: PERFECT_VIDEO_ID,
+        playsinline: 1,
+        rel: 0,
+        origin: window.location.origin
+      },
+      events: {
+        onReady: (e) => {
+          ytPlayerReady = true;
+          try {
+            e.target.setVolume(Math.round(PERFECT_VOLUME * 100));
+          } catch {
+            // ignore volume errors on iOS Safari
+          }
+          if (pendingYtPlay) {
+            pendingYtPlay = false;
+            try {
+              e.target.playVideo();
+            } catch (err) {
+              clearMusicStartTimeout();
+              setMusicUiState(false);
+              showSyncToast('Tap Play "Perfect" once more to start the song.', true);
+            }
+          }
+        },
+        onStateChange: (e) => {
+          const st = e.data;
+          if (st === window.YT.PlayerState.PLAYING) {
+            pendingYtPlay = false;
+            clearMusicStartTimeout();
+            activeMusicSource = 'youtube';
+            setMusicUiState(true);
+          } else if (st === window.YT.PlayerState.PAUSED) {
+            if (activeMusicSource === 'youtube') setMusicUiState(false);
+          } else if (st === window.YT.PlayerState.ENDED) {
+            try {
+              e.target.seekTo(0);
+              e.target.playVideo();
+            } catch {
+              setMusicUiState(false);
+            }
+          }
+        },
+        onError: (e) => {
+          pendingYtPlay = false;
+          clearMusicStartTimeout();
+          activeMusicSource = null;
+          setMusicUiState(false);
+          const code = e && e.data ? ` (${e.data})` : '';
+          showSyncToast(`Couldn't play "Perfect" via YouTube${code}. Add assets/audio/perfect.mp3 for direct playback.`, true);
+        }
+      }
+    });
+  }
 
-      if (bgAudio) {
-        bgAudio.play().then(() => {
-          usingSynthFallback = false;
-        }).catch(err => {
-          // Fallback to Ed Sheeran - Perfect Web Audio Synthesizer
-          startSynthEngine();
-        });
-      } else {
-        startSynthEngine();
+  function ensureYouTubeApiLoaded() {
+    if (ytPlayer) return;
+    if (window.YT && typeof window.YT.Player === 'function') {
+      createYouTubePlayer();
+      return;
+    }
+    if (ytApiRequested) return;
+    ytApiRequested = true;
+    const prevReady = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevReady === 'function') prevReady();
+      createYouTubePlayer();
+    };
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.async = true;
+    tag.onerror = () => {
+      ytApiRequested = false;
+      if (pendingYtPlay) {
+        pendingYtPlay = false;
+        clearMusicStartTimeout();
+        setMusicUiState(false);
+        showSyncToast('Could not load YouTube player. Check your connection or add assets/audio/perfect.mp3.', true);
+      }
+    };
+    document.head.appendChild(tag);
+  }
+
+  function playYouTubeFallback() {
+    ensureYouTubeApiLoaded();
+    armMusicStartTimeout('Playback was blocked or timed out. Tap Play "Perfect" again.');
+    if (ytPlayerReady && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+      try {
+        ytPlayer.setVolume(Math.round(PERFECT_VOLUME * 100));
+        ytPlayer.playVideo();
+      } catch {
+        clearMusicStartTimeout();
+        setMusicUiState(false);
+        showSyncToast('Your browser blocked audio playback. Tap Play "Perfect" again.', true);
       }
     } else {
-      soundWave.classList.remove('playing');
-      if (bgAudio) {
-        bgAudio.pause();
+      pendingYtPlay = true;
+      showSyncToast('Loading "Perfect"...');
+    }
+  }
+
+  if (bgAudio) {
+    bgAudio.volume = PERFECT_VOLUME;
+    bgAudio.addEventListener('playing', () => {
+      clearMusicStartTimeout();
+      activeMusicSource = 'audio';
+      setMusicUiState(true);
+    });
+    bgAudio.addEventListener('pause', () => {
+      if (activeMusicSource === 'audio') setMusicUiState(false);
+    });
+    bgAudio.addEventListener('ended', () => {
+      if (activeMusicSource === 'audio') setMusicUiState(false);
+    });
+    bgAudio.addEventListener('error', () => {
+      localAudioAvailable = false;
+      // Preload YouTube API immediately so the first tap can play synchronously inside the user gesture
+      ensureYouTubeApiLoaded();
+      if (pendingYtPlay || musicStartTimeout) {
+        playYouTubeFallback();
       }
-      if (synthInterval) {
-        clearInterval(synthInterval);
-        synthInterval = null;
+    });
+  } else {
+    ensureYouTubeApiLoaded();
+  }
+
+  function playMusic() {
+    if (isPlayingMusic) return;
+    if (localAudioAvailable && bgAudio) {
+      bgAudio.volume = PERFECT_VOLUME;
+      const playPromise = bgAudio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            activeMusicSource = 'audio';
+            setMusicUiState(true);
+          })
+          .catch((err) => {
+            if (err && err.name === 'NotAllowedError' && bgAudio.readyState >= 2) {
+              setMusicUiState(false);
+              showSyncToast('Tap Play "Perfect" to allow audio playback.', true);
+              return;
+            }
+            localAudioAvailable = false;
+            playYouTubeFallback();
+          });
       }
+    } else {
+      playYouTubeFallback();
+    }
+  }
+
+  function pauseMusic() {
+    pendingYtPlay = false;
+    clearMusicStartTimeout();
+    if (bgAudio && !bgAudio.paused) bgAudio.pause();
+    if (ytPlayerReady && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      try {
+        ytPlayer.pauseVideo();
+      } catch {
+        // ignore
+      }
+    }
+    setMusicUiState(false);
+  }
+
+  function toggleMusic() {
+    if (isPlayingMusic || pendingYtPlay) {
+      pauseMusic();
+    } else {
+      playMusic();
     }
   }
 
@@ -3968,7 +4078,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const restoreBackgroundMusic = () => {
       if (pausedMusicForVoice && !isPlayingMusic) {
         pausedMusicForVoice = false;
-        toggleMusic();
+        playMusic();
       }
       if (icon) icon.textContent = '▶';
       btn.setAttribute('aria-label', 'Play birthday voice message');
@@ -3985,7 +4095,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (audio.paused) {
         if (isPlayingMusic) {
           pausedMusicForVoice = true;
-          toggleMusic();
+          pauseMusic();
         }
         audio.play().then(() => {
           if (icon) icon.textContent = '❚❚';

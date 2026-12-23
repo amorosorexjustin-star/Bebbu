@@ -2821,6 +2821,18 @@ button:disabled,
   border: 1px solid rgba(180, 83, 9, 0.25);
 }
 
+.yt-perfect-wrap {
+  position: fixed;
+  bottom: 0;
+  right: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: -1;
+}
+
 .hero-timer-container {
   box-shadow: 0 12px 32px -10px rgba(76, 29, 149, 0.14), 0 0 18px rgba(253, 230, 138, 0.25);
 }
