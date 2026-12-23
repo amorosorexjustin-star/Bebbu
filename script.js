@@ -386,6 +386,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const mobileNavLinks = document.querySelectorAll('.mobile-nav-link');
   const sections = document.querySelectorAll('section');
 
+  let lastActiveNavSection = '';
+  let navScrollTicking = false;
+
   function updateActiveNav() {
     if (window.scrollY > 40) {
       navbar?.classList.add('scrolled');
@@ -401,6 +404,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+    if (currentSection === lastActiveNavSection) return;
+    lastActiveNavSection = currentSection;
+
     [...navLinks, ...mobileNavLinks].forEach(link => {
       const isCurrent = link.getAttribute('href') === `#${currentSection}`;
       link.classList.toggle('active', isCurrent);
@@ -412,7 +418,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  window.addEventListener('scroll', updateActiveNav, { passive: true });
+  window.addEventListener('scroll', () => {
+    if (navScrollTicking) return;
+    navScrollTicking = true;
+    requestAnimationFrame(() => {
+      updateActiveNav();
+      navScrollTicking = false;
+    });
+  }, { passive: true });
   updateActiveNav();
 
   /* --------------------------------------------------------------------------
@@ -420,13 +433,18 @@ document.addEventListener('DOMContentLoaded', () => {
      -------------------------------------------------------------------------- */
   const prefersReducedMotionReveal = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lastScrollY = window.scrollY;
+  let lastScrollDir = 'down';
   document.documentElement.setAttribute('data-scroll-dir', 'down');
 
   window.addEventListener('scroll', () => {
     const currentY = window.scrollY;
     const delta = currentY - lastScrollY;
-    if (Math.abs(delta) >= 4) {
-      document.documentElement.setAttribute('data-scroll-dir', delta > 0 ? 'down' : 'up');
+    if (Math.abs(delta) >= 6) {
+      const nextDir = delta > 0 ? 'down' : 'up';
+      if (nextDir !== lastScrollDir) {
+        lastScrollDir = nextDir;
+        document.documentElement.setAttribute('data-scroll-dir', nextDir);
+      }
       lastScrollY = currentY;
     }
   }, { passive: true });
@@ -4885,16 +4903,27 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    let lastBottomSection = '';
+    let bottomNavTicking = false;
     const updateFromScroll = () => {
       const marker = window.scrollY + window.innerHeight * 0.35;
       let current = targets[0]?.el.id || 'hero';
       targets.forEach(({ el }) => {
         if (el.offsetTop <= marker) current = el.id;
       });
+      if (current === lastBottomSection) return;
+      lastBottomSection = current;
       setActiveTab(current);
     };
 
-    window.addEventListener('scroll', updateFromScroll, { passive: true });
+    window.addEventListener('scroll', () => {
+      if (bottomNavTicking) return;
+      bottomNavTicking = true;
+      requestAnimationFrame(() => {
+        updateFromScroll();
+        bottomNavTicking = false;
+      });
+    }, { passive: true });
     updateFromScroll();
   }
 

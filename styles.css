@@ -1514,7 +1514,6 @@ main {
   transform: translate3d(0, 28px, 0) scale(0.985);
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
     transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
-  will-change: opacity, transform;
 }
 
 .reveal.reveal-from-top {
@@ -4247,44 +4246,43 @@ body.is-birthday .birthday-wish-card {
 .bokeh-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(48px);
-  opacity: 0.48;
-  will-change: transform;
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .bokeh-orb-1 {
-  width: 320px;
-  height: 320px;
-  top: 8%;
-  left: -80px;
-  background: radial-gradient(circle, rgba(216, 180, 254, 0.85), rgba(196, 181, 253, 0));
+  width: 420px;
+  height: 420px;
+  top: 4%;
+  left: -110px;
+  background: radial-gradient(circle, rgba(216, 180, 254, 0.55) 0%, rgba(196, 181, 253, 0.18) 42%, rgba(196, 181, 253, 0) 72%);
   animation: bokehFloat 22s ease-in-out infinite alternate;
 }
 
 .bokeh-orb-2 {
-  width: 280px;
-  height: 280px;
-  top: 26%;
-  right: -70px;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.68), rgba(253, 224, 71, 0));
+  width: 380px;
+  height: 380px;
+  top: 22%;
+  right: -100px;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.45) 0%, rgba(253, 224, 71, 0.14) 42%, rgba(253, 224, 71, 0) 72%);
   animation: bokehFloat 26s ease-in-out infinite alternate-reverse;
 }
 
 .bokeh-orb-3 {
-  width: 360px;
-  height: 360px;
-  bottom: 10%;
-  left: 14%;
-  background: radial-gradient(circle, rgba(196, 181, 253, 0.72), rgba(233, 213, 255, 0));
+  width: 460px;
+  height: 460px;
+  bottom: 6%;
+  left: 10%;
+  background: radial-gradient(circle, rgba(196, 181, 253, 0.48) 0%, rgba(233, 213, 255, 0.16) 42%, rgba(233, 213, 255, 0) 72%);
   animation: bokehFloat 28s ease-in-out infinite alternate;
 }
 
 .bokeh-orb-4 {
-  width: 240px;
-  height: 240px;
-  bottom: 24%;
-  right: 12%;
-  background: radial-gradient(circle, rgba(255, 245, 194, 0.75), rgba(254, 249, 195, 0));
+  width: 340px;
+  height: 340px;
+  bottom: 20%;
+  right: 8%;
+  background: radial-gradient(circle, rgba(255, 245, 194, 0.5) 0%, rgba(254, 249, 195, 0.16) 42%, rgba(254, 249, 195, 0) 72%);
   animation: bokehFloat 20s ease-in-out infinite alternate-reverse;
 }
 
@@ -4878,5 +4876,39 @@ html, body {
 
   .birthday-unwrap-card {
     padding: 2rem 1.35rem;
+  }
+}
+
+/* Mobile Scroll Performance: avoid 50+ stacked backdrop-filter GPU blurs & offscreen layout */
+@media (max-width: 768px) {
+  body::before,
+  .bokeh-orb {
+    animation: none;
+  }
+
+  .milestone-card,
+  .reason-card,
+  .month-calendar-card,
+  .openwhen-card,
+  .letter-envelope,
+  .hero-timer-container,
+  .bouquet-card,
+  .birthday-letter-slot {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(251, 249, 255, 0.96);
+  }
+
+  .memory-card,
+  .album-photo-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #FFFDF7;
+  }
+
+  .month-calendar-card,
+  .memory-card {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 360px;
   }
 }
