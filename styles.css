@@ -1510,20 +1510,20 @@ main {
    10. Bidirectional Scroll Animations & Reveal Utilities
    -------------------------------------------------------------------------- */
 .reveal {
-  opacity: 0.15;
+  opacity: 0;
   transform: translate3d(0, 28px, 0) scale(0.985);
-  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
-    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
   will-change: opacity, transform;
 }
 
 .reveal.reveal-from-top {
-  opacity: 0.15;
+  opacity: 0;
   transform: translate3d(0, -28px, 0) scale(0.985);
 }
 
 .reveal.reveal-from-bottom {
-  opacity: 0.15;
+  opacity: 0;
   transform: translate3d(0, 28px, 0) scale(0.985);
 }
 
@@ -4297,7 +4297,7 @@ body.is-birthday .birthday-wish-card {
   }
 }
 
-/* 19b. Specular Top Glass Sheen & Springy Micro-Interactions */
+/* 19b. Specular Top Glass Sheen & Springy Micro-Interactions (preserve .reveal transition) */
 .milestone-card,
 .reason-card,
 .month-calendar-card,
@@ -4308,7 +4308,31 @@ body.is-birthday .birthday-wish-card {
 .bouquet-card,
 .birthday-letter-slot {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 16px 40px rgba(76, 29, 149, 0.12);
+}
+
+.milestone-card:not(.reveal),
+.reason-card:not(.reveal),
+.month-calendar-card:not(.reveal),
+.memory-card:not(.reveal),
+.openwhen-card:not(.reveal),
+.letter-envelope:not(.reveal),
+.hero-timer-container:not(.reveal),
+.bouquet-card:not(.reveal),
+.birthday-letter-slot:not(.reveal) {
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.reveal.milestone-card,
+.reveal.reason-card,
+.reveal.month-calendar-card,
+.reveal.memory-card,
+.reveal.openwhen-card,
+.reveal.letter-envelope,
+.reveal.bouquet-card,
+.reveal.birthday-letter-slot {
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    box-shadow 0.25s ease;
 }
 
 .milestone-card:hover,

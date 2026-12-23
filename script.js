@@ -459,8 +459,8 @@ document.addEventListener('DOMContentLoaded', () => {
     revealObserver = new IntersectionObserver((entries) => {
       entries.forEach(applyRevealEntry);
     }, {
-      threshold: 0.12,
-      rootMargin: '0px 0px -8% 0px'
+      threshold: 0.08,
+      rootMargin: '0px 0px -5% 0px'
     });
 
     // Lower threshold for tall elements (e.g., calendar grid or birthday letter on phones)
@@ -4301,25 +4301,25 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .catch(applyLocalBouquet);
 
-    // IntersectionObserver triggers bloom when entering from above or below; resets when completely out of view
+    // IntersectionObserver replays bloom cleanly every time #bouquet enters from above or below
     if ('IntersectionObserver' in window) {
       let bouquetWasVisible = false;
       const bouquetObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.08) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.02) {
             if (!bouquetWasVisible) {
               bouquetWasVisible = true;
               hasBeenVisible = true;
               startBloomAnimation(false);
             }
-          } else if (!entry.isIntersecting || entry.intersectionRatio === 0) {
+          } else if (!entry.isIntersecting) {
             if (bouquetWasVisible) {
               bouquetWasVisible = false;
               resetAnimation();
             }
           }
         });
-      }, { threshold: [0, 0.08], rootMargin: '0px 0px -8% 0px' });
+      }, { threshold: [0, 0.02, 0.08], rootMargin: '0px 0px -5% 0px' });
 
       bouquetObserver.observe(section);
     }
