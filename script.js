@@ -135,12 +135,6 @@ document.addEventListener('DOMContentLoaded', () => {
    * Calculates total completed months between START_DATE and currentDate in Asia/Manila time.
    * Accurately takes day-of-month and month-end variations into account.
    */
-  function getInclusiveMonthsCount(startDate, currentDate = getEffectiveDate()) {
-    const start = getManilaDateParts(new Date(startDate));
-    const now = getManilaDateParts(new Date(currentDate));
-    return Math.max(1, (now.year - start.year) * 12 + (now.monthIndex - start.monthIndex) + 1);
-  }
-
   function getCompletedMonths(startDate, currentDate = getEffectiveDate()) {
     const start = getManilaDateParts(new Date(startDate));
     const now = getManilaDateParts(new Date(currentDate));
@@ -223,12 +217,12 @@ document.addEventListener('DOMContentLoaded', () => {
       };
     }
 
-    const inclusiveMonths = getInclusiveMonthsCount(START_DATE, date);
-    const ordinalMonths = getOrdinal(inclusiveMonths);
+    const completedMonths = getCompletedMonths(START_DATE, date);
+    const ordinalMonths = getOrdinal(completedMonths);
     return {
       docTitle: `Happy ${ordinalMonths} Monthsary Bebbu!`,
       heroHtml: `Happy ${ordinalMonths} <span class="gradient-text">monthsary</span> bebbu!`,
-      badgeText: `${inclusiveMonths} ${inclusiveMonths === 1 ? 'MONTH' : 'MONTHS'} OF ENDLESS LOVE`,
+      badgeText: `${completedMonths} ${completedMonths === 1 ? 'MONTH' : 'MONTHS'} OF ENDLESS LOVE`,
       footerText: `Happy ${ordinalMonths} monthsary bebbu!`
     };
   }
@@ -242,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
    */
   function updateDynamicTitles(date = getEffectiveDate()) {
     const greeting = getCelebrationGreeting(date);
-    const completedMonths = getInclusiveMonthsCount(START_DATE, date);
+    const completedMonths = getCompletedMonths(START_DATE, date);
     const ordinalMonths = getOrdinal(completedMonths);
     lastGreetingDateKey = formatDateKey(date);
 
