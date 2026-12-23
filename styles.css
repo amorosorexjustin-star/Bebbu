@@ -105,7 +105,6 @@ body::before {
 
 main {
   position: relative;
-  z-index: 2;
 }
 
 /* Background Particle Canvas */
@@ -1960,7 +1959,8 @@ main {
   text-indent: 1.5rem;
 }
 
-.openwhen-letter-text p:first-of-type {
+.openwhen-letter-text p:first-of-type,
+.openwhen-letter-text p:last-of-type {
   text-indent: 0;
 }
 
@@ -2780,7 +2780,7 @@ button:disabled,
   left: 50%;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   transform: translate(-50%, 16px);
-  z-index: 2200;
+  z-index: 2600;
   max-width: min(92vw, 460px);
   padding: 0.75rem 1.15rem;
   border-radius: 14px;
