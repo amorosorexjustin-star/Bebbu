@@ -865,8 +865,13 @@
     </div>
   </footer>
 
-  <!-- EXIF Metadata Parser & Main JavaScript File -->
+  <!-- Sync Status Toast (separate from Virtual Hug toast) -->
+  <div class="sync-toast" id="sync-toast" role="status" aria-live="polite"></div>
+
+  <!-- EXIF Metadata Parser, Firebase Web SDK & Main JavaScript File -->
   <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore-compat.js"></script>
   <script src="script.js"></script>
 </body>
 

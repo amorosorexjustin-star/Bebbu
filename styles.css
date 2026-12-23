@@ -2775,6 +2775,52 @@ button:disabled,
   color: #7B5EC4;
 }
 
+.sync-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  transform: translate(-50%, 16px);
+  z-index: 2200;
+  max-width: min(92vw, 460px);
+  padding: 0.75rem 1.15rem;
+  border-radius: 14px;
+  background: rgba(251, 249, 255, 0.96);
+  border: 1px solid rgba(123, 94, 196, 0.36);
+  color: #2E1D57;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.45;
+  box-shadow: 0 12px 30px rgba(46, 16, 101, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.sync-toast.active {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.sync-toast.sync-toast--error {
+  background: #FFF1F2;
+  border-color: #BE123C;
+  color: #881337;
+}
+
+.album-local-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #FEF3C7;
+  color: #78350F;
+  border: 1px solid rgba(180, 83, 9, 0.25);
+}
+
 .hero-timer-container {
   box-shadow: 0 12px 32px -10px rgba(76, 29, 149, 0.14), 0 0 18px rgba(253, 230, 138, 0.25);
 }

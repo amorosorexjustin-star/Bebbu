@@ -1,9 +1,40 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Deny all direct public and client-side access.
-    // The FastAPI backend accesses Firestore via Firebase Admin SDK (which bypasses these rules)
-    // and enforces ALLOWED_COUPLE_UIDS / ALLOWED_COUPLE_EMAILS server-side.
+    function isValidCalendarMemory(data) {
+      return data.keys().hasOnly([
+          'date', 'year', 'month', 'day',
+          'title', 'caption', 'imageUrl', 'storagePath', 'createdAt'
+        ])
+        && data.keys().hasAll([
+          'date', 'year', 'month', 'day',
+          'title', 'caption', 'imageUrl', 'storagePath', 'createdAt'
+        ])
+        && data.date is string
+        && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.day is int && data.day >= 1 && data.day <= 31
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.caption is string && data.caption.size() <= 600
+        && data.imageUrl is string
+        && data.imageUrl.size() >= 10
+        && data.imageUrl.size() <= 700000
+        && (data.imageUrl[0:11] == 'data:image/' || data.imageUrl[0:8] == 'https://')
+        && (data.storagePath == null || (data.storagePath is string && data.storagePath.size() <= 300))
+        && (data.createdAt is timestamp || data.createdAt is string);
+    }
+
+    // Calendar memories: public read across devices/incognito, schema-validated create/delete.
+    // Tighten create/delete to request.auth once couple Auth accounts are enabled.
+    match /calendar_memories/{docId} {
+      allow read: if true;
+      allow create: if isValidCalendarMemory(request.resource.data);
+      allow update: if false;
+      allow delete: if true;
+    }
+
+    // All other collections remain locked to backend Admin SDK only.
     match /{document=**} {
       allow read, write: if false;
     }

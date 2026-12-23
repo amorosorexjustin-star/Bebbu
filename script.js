@@ -930,6 +930,149 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeImageUrl(url) {
+    const s = String(url ?? '').trim();
+    if (
+      s.startsWith('data:image/') ||
+      s.startsWith('https://') ||
+      s.startsWith('./') ||
+      s.startsWith('/') ||
+      s.startsWith('http://localhost') ||
+      s.startsWith('http://127.0.0.1')
+    ) {
+      return s;
+    }
+    return '';
+  }
+
+  let syncToastTimer = null;
+  function showSyncToast(message, isError = false) {
+    const toast = document.getElementById('sync-toast');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.setAttribute('role', isError ? 'alert' : 'status');
+    toast.classList.toggle('sync-toast--error', Boolean(isError));
+    toast.classList.add('active');
+    if (syncToastTimer) clearTimeout(syncToastTimer);
+    syncToastTimer = setTimeout(() => {
+      toast.classList.remove('active');
+    }, isError ? 6000 : 3500);
+  }
+
+  let firestoreDbPromise = null;
+  function getFirestoreDb() {
+    if (firestoreDbPromise) return firestoreDbPromise;
+    firestoreDbPromise = (async () => {
+      if (!window.firebase || typeof window.firebase.firestore !== 'function') {
+        throw new Error('Firebase SDK failed to load. Check your internet connection.');
+      }
+      if (!window.firebase.apps || window.firebase.apps.length === 0) {
+        const res = await fetch('/api/config', { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`Could not load Firebase config (/api/config returned ${res.status}).`);
+        }
+        const cfg = await res.json();
+        if (!cfg || !cfg.apiKey || !cfg.projectId) {
+          throw new Error('Firebase Web config is incomplete on the server (/api/config).');
+        }
+        window.firebase.initializeApp(cfg);
+      }
+      return window.firebase.firestore();
+    })().catch((err) => {
+      // Allow retrying on the next user action after transient network errors
+      firestoreDbPromise = null;
+      throw err;
+    });
+    return firestoreDbPromise;
+  }
+
+  function mapCalendarMemoryDoc(docId, data) {
+    if (!data || typeof data.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
+      return null;
+    }
+    const imgUrl = safeImageUrl(data.imageUrl);
+    if (!imgUrl) return null;
+    const dayNum = Number(data.day) || Number(data.date.split('-')[2]);
+    let createdMs = 0;
+    if (data.createdAt && typeof data.createdAt.toMillis === 'function') {
+      createdMs = data.createdAt.toMillis();
+    } else if (typeof data.createdAt === 'string') {
+      createdMs = Date.parse(data.createdAt) || 0;
+    }
+    return {
+      id: docId,
+      memory_date: data.date,
+      day: dayNum,
+      date: formatLongDate(data.date),
+      src: imgUrl,
+      title: String(data.title || 'Memory'),
+      location: '',
+      caption: String(data.caption || ''),
+      storagePath: data.storagePath || null,
+      createdMs,
+      source: 'firestore',
+      is_hero_slide: false
+    };
+  }
+
+  function compressImageUnder500KB(file, maxBytes = 480000) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        const widths = [1280, 1024, 800, 640];
+        const qualities = [0.80, 0.68, 0.56, 0.45];
+        for (const maxWidth of widths) {
+          let { width, height } = img;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          for (const q of qualities) {
+            let dataUrl = canvas.toDataURL('image/webp', q);
+            if (!dataUrl.startsWith('data:image/webp')) {
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+            if (dataUrl.length <= maxBytes) {
+              resolve(dataUrl);
+              return;
+            }
+            const jpegUrl = canvas.toDataURL('image/jpeg', q);
+            if (jpegUrl.length <= maxBytes) {
+              resolve(jpegUrl);
+              return;
+            }
+          }
+        }
+        reject(new Error('Image could not be compressed under 500 KB for Firestore.'));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Failed to load image for compression.'));
+      };
+      img.src = objUrl;
+    });
+  }
+
   function compressImageToDataUrl(file, maxWidth = 1600) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -1342,20 +1485,26 @@ document.addEventListener('DOMContentLoaded', () => {
         const yearTag = `Year ${m.yearNum} • Month ${m.monthNum}`;
         const displayDate = p.date || formatLongDate(p.memory_date);
 
+        const safeTitle = escapeHtml(p.title);
+        const safeCaption = escapeHtml(p.caption || '');
+        const safeLoc = escapeHtml(p.location || '');
+        const safeSrc = escapeHtml(safeImageUrl(p.src));
+        const safeDisplayDate = escapeHtml(displayDate);
+
         card.innerHTML = `
-          <div class="memory-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${p.title} (${displayDate})" onclick="openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0});}">
-            <img src="${p.src}" alt="${p.title} — ${displayDate}" class="memory-img">
-            <span class="memory-date-badge">${displayDate}</span>
+          <div class="memory-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${safeTitle} (${safeDisplayDate})" onclick="openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightboxFromIndex(${currentIndex >= 0 ? currentIndex : 0});}">
+            <img src="${safeSrc}" alt="${safeTitle} — ${safeDisplayDate}" class="memory-img">
+            <span class="memory-date-badge">${safeDisplayDate}</span>
             <div class="img-overlay">
               <span class="zoom-badge">🔍 Click to Expand</span>
             </div>
           </div>
           <div class="memory-content">
             <span class="memory-tag">${yearTag}</span>
-            <h3 class="memory-title">${p.title}</h3>
-            <p class="memory-desc">${p.caption || ''}</p>
+            <h3 class="memory-title">${safeTitle}</h3>
+            <p class="memory-desc">${safeCaption}</p>
             <div class="memory-footer">
-              <span class="memory-location">${p.location || ''}</span>
+              <span class="memory-location">${safeLoc}</span>
               <span class="memory-index tabular-nums">Month ${m.monthNum} / ${m.totalMonths}</span>
             </div>
           </div>
@@ -1415,21 +1564,28 @@ document.addEventListener('DOMContentLoaded', () => {
       const globalIndex = allFlattenedPhotos.findIndex(item => item.id === p.id || (item.title === p.title && item.src === p.src));
       const displayDate = p.date || formatLongDate(p.memory_date);
       const isUserAdded = !String(p.id).startsWith('base-');
+      const isLocalOnly = String(p.id).startsWith('local-');
+      const safeTitle = escapeHtml(p.title);
+      const safeCaption = escapeHtml(p.caption || '');
+      const safeLoc = escapeHtml(p.location || '');
+      const safeSrc = escapeHtml(safeImageUrl(p.src));
+      const safeDisplayDate = escapeHtml(displayDate);
 
       const photoCard = document.createElement('div');
       photoCard.className = 'album-photo-card';
       photoCard.innerHTML = `
-        <div class="album-photo-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${p.title} (${displayDate})">
-          <img src="${p.src}" alt="${p.title} — ${displayDate}" class="album-photo-img">
-          <span class="album-photo-date">${displayDate}</span>
+        <div class="album-photo-img-wrapper" role="button" tabindex="0" aria-label="View full photo: ${safeTitle} (${safeDisplayDate})">
+          <img src="${safeSrc}" alt="${safeTitle} — ${safeDisplayDate}" class="album-photo-img">
+          <span class="album-photo-date">${safeDisplayDate}</span>
         </div>
         <div class="album-photo-details">
-          <h4 class="album-photo-title">${p.title}</h4>
-          <p class="album-photo-caption">${p.caption || ''}</p>
-          <span class="album-photo-location">${p.location || ''}</span>
+          <h4 class="album-photo-title">${safeTitle}</h4>
+          <p class="album-photo-caption">${safeCaption}</p>
+          <span class="album-photo-location">${safeLoc}</span>
+          ${isLocalOnly ? '<span class="album-local-badge">Local only — not synced</span>' : ''}
           ${isUserAdded ? `
             <div class="album-photo-actions">
-              <button type="button" class="album-delete-btn" aria-label="Delete ${p.title}">Delete</button>
+              <button type="button" class="album-delete-btn" aria-label="Delete ${safeTitle}">Delete</button>
               <span class="album-delete-confirm-group hidden">
                 <button type="button" class="album-delete-confirm-btn">Confirm Delete</button>
                 <button type="button" class="album-delete-cancel-btn">Cancel</button>
@@ -1480,19 +1636,27 @@ document.addEventListener('DOMContentLoaded', () => {
           const memId = String(p.id);
           if (memId.startsWith('local-')) {
             await deleteIndexedDBMemory(memId);
+            cachedLocalMemories = cachedLocalMemories.filter(item => String(item.id) !== memId);
+            showSyncToast(`Removed local-only photo "${p.title}".`);
           } else {
-            const apiBase = window.__BEBBU_API_BASE__ || '';
-            const token = window.__BEBBU_ID_TOKEN__ || '';
             try {
-              await fetch(`${apiBase}/api/memories/${encodeURIComponent(memId)}`, {
-                method: 'DELETE',
-                headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-              });
-            } catch {
-              // Keep local UI state consistent even offline
+              const db = await getFirestoreDb();
+              await db.collection('calendar_memories').doc(memId).delete();
+              if (p.storagePath && window.firebase && typeof window.firebase.storage === 'function') {
+                await window.firebase.storage().ref(p.storagePath).delete().catch((stErr) => {
+                  console.error('[calendar_memories] Storage delete warning:', stErr);
+                });
+              }
+              firestoreMemories = firestoreMemories.filter(item => String(item.id) !== memId);
+              showSyncToast(`Deleted "${p.title}" from Firestore.`);
+            } catch (err) {
+              console.error('[calendar_memories] Delete failed:', err);
+              showSyncToast(`Could not delete from Firestore: ${err.message || err.code || 'unknown error'}`, true);
+              confirmBtn.disabled = false;
+              return;
             }
           }
-          allMemories = allMemories.filter(item => String(item.id) !== memId);
+          allMemories = mergeAllMemories();
           refreshCalendarAndGallery();
           const refreshedMonth = monthsData.find(m => m.id === monthObj.id);
           if (refreshedMonth) {
@@ -1720,129 +1884,107 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = true;
       setUploadProgress(5);
-      if (addMemoryStatus) addMemoryStatus.textContent = `Saving ${files.length} photo${files.length > 1 ? 's' : ''}...`;
+      if (addMemoryStatus) addMemoryStatus.textContent = `Connecting to Firestore...`;
+
+      let db;
+      try {
+        db = await getFirestoreDb();
+      } catch (err) {
+        console.error('[calendar_memories] Firestore init failed:', err);
+        const msg = `Could not connect to Firestore: ${err.message || err.code || 'unknown error'}`;
+        if (addMemoryStatus) addMemoryStatus.textContent = msg;
+        showSyncToast(msg, true);
+        setUploadProgress(null);
+        if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = false;
+        return;
+      }
+
+      const [yearStr, monthStr, dayStr] = memoryDate.split('-');
+      const yearNum = Number(yearStr);
+      const monthNum = Number(monthStr);
+      const dayNum = Number(dayStr);
+      const formattedDate = formatLongDate(memoryDate);
+      const combinedCaption = (caption && location)
+        ? `${caption} (${location})`
+        : (caption || location || '');
+      const finalCaption = combinedCaption.slice(0, 600);
 
       const newRecords = [];
       const newHeroUrls = [];
-      const apiBase = window.__BEBBU_API_BASE__ || '';
-      const token = window.__BEBBU_ID_TOKEN__ || '';
 
       for (let i = 0; i < files.length; i++) {
-        setUploadProgress(((i + 0.5) / files.length) * 100);
+        setUploadProgress(((i + 0.3) / files.length) * 100);
         const file = files[i];
-        const title = files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle;
-        const dayNum = Number(memoryDate.split('-')[2]);
-        const formattedDate = formatLongDate(memoryDate);
-        let savedRecord = null;
+        const rawTitle = files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle;
+        const safeTitle = rawTitle.slice(0, 160);
 
-        // Try Python FastAPI + Firebase signed upload when authenticated
-        if (token) {
-          try {
-            const compressedBlob = await compressImageToBlob(file, 1600);
-            const signRes = await fetch(`${apiBase}/api/uploads/sign`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-              },
-              body: JSON.stringify({
-                kind: 'display',
-                memory_date: memoryDate,
-                content_type: 'image/webp',
-                ext: 'webp'
-              })
-            });
-            if (signRes.ok) {
-              const signed = await signRes.json();
-              const putRes = await fetch(signed.upload_url, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'image/webp' },
-                body: compressedBlob
-              });
-              if (putRes.ok) {
-                const memRes = await fetch(`${apiBase}/api/memories`, {
-                  method: 'POST',
-                  headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                  },
-                  body: JSON.stringify({
-                    memory_date: memoryDate,
-                    title,
-                    location: location || null,
-                    caption: caption || null,
-                    storage_path: signed.storage_path,
-                    thumb_storage_path: signed.storage_path,
-                    is_hero_slide: isHero
-                  })
-                });
-                if (memRes.ok) {
-                  const created = await memRes.json();
-                  savedRecord = {
-                    id: created.memory.id,
-                    memory_date: memoryDate,
-                    day: dayNum,
-                    date: formattedDate,
-                    src: created.memory.image_url,
-                    title,
-                    location,
-                    caption,
-                    is_hero_slide: isHero
-                  };
-                }
-              }
-            }
-          } catch {
-            // Fall through to IndexedDB local persistence
-          }
+        if (addMemoryStatus) {
+          addMemoryStatus.textContent = `Compressing & saving photo ${i + 1} of ${files.length} to Firestore...`;
         }
 
-        // Local IndexedDB fallback (works on 127.0.0.1:5500 & offline)
-        if (!savedRecord) {
-          const dataUrl = await compressImageToDataUrl(file, 1600);
-          let voiceDataUrl = null;
-          if (i === 0 && recordedVoiceBlob) {
-            voiceDataUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(reader.result);
-              reader.readAsDataURL(recordedVoiceBlob);
-            });
-          }
-          savedRecord = {
-            id: `local-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+        try {
+          const imageUrl = await compressImageUnder500KB(file, 480000);
+          setUploadProgress(((i + 0.7) / files.length) * 100);
+
+          const docRef = await db.collection('calendar_memories').add({
+            date: memoryDate,
+            year: yearNum,
+            month: monthNum,
+            day: dayNum,
+            title: safeTitle,
+            caption: finalCaption,
+            imageUrl,
+            storagePath: null,
+            createdAt: window.firebase.firestore.FieldValue.serverTimestamp()
+          });
+
+          const savedRecord = {
+            id: docRef.id,
             memory_date: memoryDate,
             day: dayNum,
             date: formattedDate,
-            src: dataUrl,
-            title,
-            location,
-            caption,
-            is_hero_slide: isHero,
-            voice_url: voiceDataUrl,
-            voice_duration: i === 0 ? recordedVoiceSeconds : 0
+            src: imageUrl,
+            title: safeTitle,
+            location: '',
+            caption: finalCaption,
+            storagePath: null,
+            createdMs: Date.now(),
+            source: 'firestore',
+            is_hero_slide: isHero
           };
-          await saveIndexedDBMemory(savedRecord);
+          newRecords.push(savedRecord);
+          if (isHero) newHeroUrls.push(savedRecord.src);
+          setUploadProgress(((i + 1) / files.length) * 100);
+        } catch (err) {
+          console.error('[calendar_memories] Save failed:', err);
+          const msg = `Failed to save to Firestore: ${err.message || err.code || 'unknown error'}`;
+          if (addMemoryStatus) addMemoryStatus.textContent = msg;
+          showSyncToast(msg, true);
+          setUploadProgress(null);
+          if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = false;
+          return;
         }
-
-        newRecords.push(savedRecord);
-        if (isHero) newHeroUrls.push(savedRecord.src);
-        setUploadProgress(((i + 1) / files.length) * 100);
       }
 
-      allMemories = [...allMemories, ...newRecords];
+      const existingIds = new Set(firestoreMemories.map(m => String(m.id)));
+      newRecords.forEach(r => {
+        if (!existingIds.has(String(r.id))) firestoreMemories.push(r);
+      });
+      allMemories = mergeAllMemories();
       refreshCalendarAndGallery(newHeroUrls);
 
       const uploadedMonthId = memoryDate.slice(0, 7);
-      const uploadedDay = Number(memoryDate.split('-')[2]);
       const targetMonthObj = monthsData.find(m => m.id === uploadedMonthId);
 
       if (addMemorySubmitBtn) addMemorySubmitBtn.disabled = false;
       closeAccessibleDialog(addMemoryModal, false);
       if (targetMonthObj) {
-        openCalendarAlbumModal(targetMonthObj, uploadedDay);
+        openCalendarAlbumModal(targetMonthObj, dayNum);
       }
+      const successMsg = `Saved ${newRecords.length} photo${newRecords.length > 1 ? 's' : ''} to Firestore (${formattedDate}).`;
+      showSyncToast(successMsg);
       if (memoriesLiveStatus) {
-        memoriesLiveStatus.textContent = `Saved ${newRecords.length} photo memory for ${formatLongDate(memoryDate)}.`;
+        memoriesLiveStatus.textContent = successMsg;
       }
     });
   }
@@ -1874,45 +2016,57 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Initial Hydrate: Baseline + IndexedDB + Optional FastAPI /api/memories
-  async function initDynamicCalendar() {
-    const localSaved = await loadIndexedDBMemories();
-    let apiMemories = [];
-    try {
-      const res = await fetch('/api/memories');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.memories)) {
-          apiMemories = data.memories.map(m => ({
-            id: m.id,
-            memory_date: m.memory_date,
-            day: Number((m.memory_date || '').split('-')[2]),
-            date: formatLongDate(m.memory_date),
-            src: m.image_url,
-            title: m.title,
-            location: m.location || '',
-            caption: m.caption || '',
-            is_hero_slide: Boolean(m.is_hero_slide)
-          }));
-        }
-      }
-    } catch {
-      // Offline / Live Server preview mode
-    }
+  let firestoreMemories = [];
+  let cachedLocalMemories = [];
+  let calendarUnsubscribe = null;
 
+  function mergeAllMemories() {
     const merged = [...baselineMemories];
-    const seen = new Set(merged.map(m => `${m.memory_date}::${m.title}`));
-    [...apiMemories, ...localSaved].forEach(m => {
-      const k = `${m.memory_date}::${m.title}`;
-      if (!seen.has(k)) {
-        seen.add(k);
+    const seenIds = new Set(merged.map(m => String(m.id)));
+    [...firestoreMemories, ...cachedLocalMemories].forEach(m => {
+      const id = String(m.id);
+      if (!seenIds.has(id)) {
+        seenIds.add(id);
         merged.push(m);
       }
     });
+    return merged;
+  }
 
-    allMemories = merged;
-    const heroExtras = allMemories.filter(m => m.is_hero_slide).map(m => m.src);
-    refreshCalendarAndGallery(heroExtras);
+  // Initial Hydrate: Baseline + pre-existing IndexedDB (labeled local-only) + live Firestore calendar_memories
+  async function initDynamicCalendar() {
+    cachedLocalMemories = await loadIndexedDBMemories();
+    allMemories = mergeAllMemories();
+    refreshCalendarAndGallery();
+
+    try {
+      const db = await getFirestoreDb();
+      if (calendarUnsubscribe) calendarUnsubscribe();
+      calendarUnsubscribe = db.collection('calendar_memories').onSnapshot(
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((doc) => {
+            const mapped = mapCalendarMemoryDoc(doc.id, doc.data());
+            if (mapped) items.push(mapped);
+          });
+          items.sort((a, b) => a.memory_date.localeCompare(b.memory_date) || (a.createdMs - b.createdMs));
+          firestoreMemories = items;
+          allMemories = mergeAllMemories();
+          refreshCalendarAndGallery();
+          if (calendarModal && calendarModal.classList.contains('active') && activeAlbumMonth) {
+            const refreshedMonth = monthsData.find(m => m.id === activeAlbumMonth.id);
+            if (refreshedMonth) openCalendarAlbumModal(refreshedMonth, activeAlbumDay);
+          }
+        },
+        (err) => {
+          console.error('[calendar_memories] Live sync error:', err);
+          showSyncToast(`Could not load Firestore memories: ${err.message || err.code || 'unknown error'}`, true);
+        }
+      );
+    } catch (err) {
+      console.error('[calendar_memories] Firestore init error:', err);
+      showSyncToast(`Cloud sync unavailable: ${err.message || err.code || 'unknown error'}`, true);
+    }
   }
 
   initDynamicCalendar();
