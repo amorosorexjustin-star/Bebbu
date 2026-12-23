@@ -4926,3 +4926,41 @@ html, body {
     contain-intrinsic-size: 0 360px;
   }
 }
+
+/* Sticky compact bouquet preview on mobile (<= 768px) while scrolling controls */
+@media (max-width: 768px) {
+  .bouquet-card {
+    align-items: start;
+    overflow: visible;
+  }
+
+  .bouquet-stage {
+    position: sticky;
+    top: calc(72px + env(safe-area-inset-top));
+    z-index: 20;
+    max-height: 40dvh;
+    min-height: 0;
+    padding: 0.5rem;
+    background: rgba(246, 240, 255, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-radius: 18px;
+    box-shadow: 0 10px 26px rgba(76, 29, 149, 0.14);
+    overflow: hidden;
+  }
+
+  .bouquet-canvas {
+    width: auto;
+    max-width: 100%;
+    max-height: calc(40dvh - 1rem);
+    align-items: center;
+  }
+
+  .bouquet-renderer {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: calc(40dvh - 1rem);
+    object-fit: contain;
+  }
+}
